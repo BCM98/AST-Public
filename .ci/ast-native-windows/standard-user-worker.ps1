@@ -8,6 +8,20 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 function Assert([bool]$Pass, [string]$Reason) { if (-not $Pass) { throw $Reason } }
+# PowerShell 5.1 on the fresh test profile may omit the Get-FileHash function.
+# Read the installed files as streams with .NET; no module, privileges or installation required.
+function Get-AstSha256Hex([string]$Path) {
+  $file = $null
+  $algorithm = $null
+  try {
+    $file = [IO.File]::Open($Path,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+    $algorithm = [Security.Cryptography.SHA256]::Create()
+    return [BitConverter]::ToString($algorithm.ComputeHash($file)).Replace('-','').ToLowerInvariant()
+  } finally {
+    if ($null -ne $algorithm) { $algorithm.Dispose() }
+    if ($null -ne $file) { $file.Dispose() }
+  }
+}
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $me = [Security.Principal.WindowsPrincipal]::new($identity)
 Assert (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) 'Installer test must not have administrator rights'
@@ -227,7 +241,7 @@ $matched = 0
 foreach ($record in $mf.files.PSObject.Properties) {
   Assert ($record.Name -match '^[A-Za-z0-9_./\-]+$' -and -not ($record.Name.Split('/') -contains '..')) 'Unsafe installed manifest name'
   $file = Join-Path $setupRoot ($record.Name.Replace('/','\'))
-  Assert ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ieq $record.Value) 'Installed payload hash mismatch'
+  Assert ((Get-AstSha256Hex $file) -ieq $record.Value) 'Installed payload hash mismatch'
   $matched += 1
 }
 Assert ($matched -eq 217) 'Installed manifest file count changed'
@@ -312,7 +326,7 @@ try {
     $wf = if ($k -eq 'png') { 'WF-IMAGE' } else { 'WF-GLB' }
     $sample = Join-Path $setupRoot ('app\samples\sample.'+$k)
     $raw = [IO.File]::ReadAllBytes($sample)
-    $digest = (Get-FileHash -LiteralPath $sample -Algorithm SHA256).Hash.ToLowerInvariant()
+    $digest = (Get-AstSha256Hex $sample)
     $job = Api 'api/inspect' @{workflow=$wf;filename=('cloud-sample.'+$k);bytes=[Convert]::ToBase64String($raw)}
     Assert ($job.state -ceq 'REVIEW_REQUIRED' -and $job.success -eq 1) 'Selected sample failed through Windows GUI server API'
     $receipt = Api ('api/receipt/'+$job.job_id)
@@ -326,9 +340,9 @@ try {
 } finally { Stop-AstUi }
 $marker = Join-Path $env:AST_HOME 'preserve-user-data.txt'
 Set-Content -LiteralPath $marker -Value 'synthetic private data retention check' -Encoding Ascii
-$markSha = (Get-FileHash -LiteralPath $marker -Algorithm SHA256).Hash
+$markSha = (Get-AstSha256Hex $marker)
 $proofManifest = $g.evidence
-$proofSha = (Get-FileHash -LiteralPath $proofManifest -Algorithm SHA256).Hash
+$proofSha = (Get-AstSha256Hex $proofManifest)
 $uninstaller = Join-Path $setupRoot 'Uninstall.exe'
 $un = Start-Process -FilePath $uninstaller -ArgumentList '/S' -PassThru -Wait -WorkingDirectory $env:TEMP
 Assert ($un.ExitCode -eq 0) 'Uninstaller returned nonzero'
@@ -339,8 +353,8 @@ $uninstallIntegration = Get-AstInstallIntegration
 $installFilesRemoved = -not (Test-Path -LiteralPath $setupRoot)
 $uninstallIntegrationPassed = ($uninstallIntegration.hkcu_64.read -and $uninstallIntegration.hkcu_32.read -and
   -not ($uninstallIntegration.hkcu_64.present -or $uninstallIntegration.hkcu_32.present -or $uninstallIntegration.shortcut.present -or $uninstallIntegration.shortcut.diagnostic_unknown))
-Assert (((Get-FileHash -LiteralPath $marker -Algorithm SHA256).Hash -ceq $markSha) -and
-        ((Get-FileHash -LiteralPath $proofManifest -Algorithm SHA256).Hash -ceq $proofSha)) 'Uninstaller damaged retained user data'
+Assert (((Get-AstSha256Hex $marker) -ceq $markSha) -and
+        ((Get-AstSha256Hex $proofManifest) -ceq $proofSha)) 'Uninstaller damaged retained user data'
 Assert (([Environment]::GetEnvironmentVariable('Path','Machine') -ceq $beforeMachine) -and
         ([Environment]::GetEnvironmentVariable('Path','User') -ceq $beforeUser)) 'Lifecycle changed PATH'
 @{ native_os = [Environment]::OSVersion.Version.ToString(); standard_user = $true; verified_profile = $profileFlags; installed_manifest_matched = $matched;
