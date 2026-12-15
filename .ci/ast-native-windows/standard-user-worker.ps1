@@ -4,6 +4,7 @@ param(
   [Parameter(Mandatory=$true)][string]$Out,
   [Parameter(Mandatory=$true)][string]$ExpectedUserSid,
   [string]$RgBinary = '',
+  [ValidateSet('none','rg','all')][string]$VendorMode = 'none',
   [switch]$HydratedChild
 )
 Set-StrictMode -Version Latest
@@ -128,6 +129,7 @@ if (-not $HydratedChild) {
   $winps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
   $child = @('-NoLogo','-NoProfile','-NonInteractive','-File',$PSCommandPath,'-Setup',$Setup,'-NodeBinary',$NodeBinary,'-Out',$Out,'-ExpectedUserSid',$ExpectedUserSid,'-HydratedChild')
   if ($RgBinary) { $child += @('-RgBinary',$RgBinary) }
+  if ($VendorMode -cne 'none') { $child += @('-VendorMode',$VendorMode) }
   & $winps @child
   exit $LASTEXITCODE
 }
@@ -393,6 +395,191 @@ try {
   }
   Assert (-not $renewed.external_agent_authorized) 'Native setup unexpectedly authorized external AI'
 } finally { Stop-AstUi }
+# Optional real vendor test. All ordinary installer/runtime checks above are independent.
+# Isolate only AST data and AST's discovery env for this child. Do not remove or modify
+# preinstalled programs; leave both PATH registry scopes and process PATH unchanged.
+$vendorProof = [ordered]@{mode=$VendorMode; stage='NOT_RUN'}
+$vendorFiles = @()
+if ($VendorMode -cne 'none') {
+  $pins = @{
+    node=@{version='26.15.0';url='https://nodejs.org/dist/v26.15.0/win-x64/node.exe';
+      source='https://nodejs.org/download/release/v26.15.0/SHASUMS256.txt.asc';bytes=99895112;exeBytes=99895112;
+      payload='833569f1bb586ea2e7547383f02b5f1fc3fb70fd9204399c40625603c3794588';
+      exe='833569f1bb586ea2e7547383f02b5f1fc3fb70fd9204399c40625603c3794588'}
+    rg=@{version='15.2.0';url='https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-x86_64-pc-windows-msvc.zip';
+      source='https://api.github.com/repos/BurntSushi/ripgrep/releases/tags/15.2.0';bytes=1789611;exeBytes=4218880;
+      payload='71b2fef860abe467217a538ff31de02f5258807c0129f771846f87bd029aafc5';
+      exe='14231169855ec5205cf5a1b6f1db358ff4aed4247c86b69ce8aae647c77f6680'}
+  }
+  function Assert-VendorOffer($Offer, [string[]]$Selection) {
+    Assert ($Offer.state -ceq 'CONSENT_REQUIRED' -and $Offer.nonce -cmatch '^[A-Za-z0-9_-]{43}$' -and
+            $Offer.expires_in -gt 0 -and $Offer.expires_in -le 300 -and @($Offer.items).Count -eq $Selection.Count) 'Vendor offer has unexpected selection or consent metadata'
+    foreach ($id in $Selection) {
+      $matchesOffer=@($Offer.items | Where-Object {$_.tool -ceq $id})
+      Assert ($matchesOffer.Count -eq 1) 'Vendor offer selected a different tool'
+      $item=$matchesOffer[0]
+      $pin=$pins[$id]
+      Assert ($item.version -ceq $pin.version -and $item.url -ceq $pin.url -and $item.checksum_source -ceq $pin.source -and
+              $item.sha256 -ceq $pin.payload -and $item.bytes -eq $pin.bytes -and
+              $item.scope -ceq 'per-user' -and $item.architecture -ceq 'windows-x64') 'Vendor offer did not match the independently approved official pin'
+    }
+  }
+  function Assert-NoVendorFiles {
+    Assert (-not (Test-Path -LiteralPath $vendorToolDir) -and -not (Test-Path -LiteralPath $vendorConfig)) 'Vendor bytes or configuration appeared without consent'
+  }
+  $selectedVendors=@('rg')
+  $vendorFlows=@('WF-GAMEPLAY')
+  if ($VendorMode -ceq 'all') {
+    $selectedVendors=@('node','rg')
+    $vendorFlows+=@('WF-GLB','WF-CHARACTER','WF-ANIMATION')
+  }
+  $savedHome=$env:AST_HOME
+  $savedProgramFiles=$env:ProgramFiles
+  $savedProgramW6432=$env:ProgramW6432
+  $vendorProof.stage='isolate'
+  try {
+    $env:AST_HOME=Join-Path $actualUserProfile 'AST-Vendor-QA-Workspace'
+    $emptyDiscovery=Join-Path $actualUserProfile 'AST-Vendor-QA-EmptyDiscovery'
+    Assert ((Test-OwnPlainAncestorChain $env:AST_HOME) -and (Test-OwnPlainAncestorChain $emptyDiscovery) -and
+            -not (Test-Path -LiteralPath $env:AST_HOME) -and -not (Test-Path -LiteralPath $emptyDiscovery)) 'Vendor QA must use wholly fresh local per-user paths'
+    $null=New-Item -ItemType Directory -Path $emptyDiscovery
+    $env:ProgramFiles=$emptyDiscovery
+    $env:ProgramW6432=$emptyDiscovery
+    $vendorToolDir=Join-Path $env:AST_HOME 'tools'
+    $vendorConfig=Join-Path $env:AST_HOME 'config\tools.json'
+    $null=Ast @('init')
+    Start-AstUi
+    $initialVendor=Api 'api/toolbox'
+    Assert ($initialVendor.auto_install_supported -and -not $initialVendor.external_agent_authorized -and
+            @($initialVendor.workflows | Where-Object ready).Count -eq 0) 'New vendor scope was not empty or not eligible'
+    foreach ($id in @('node','rg')) {
+      $rows=@($initialVendor.rows | Where-Object {$_.id -ceq $id})
+      Assert ($rows.Count -eq 1 -and $rows[0].state -ceq 'MISSING' -and $rows[0].mode -ceq 'AUTO_INSTALLABLE') 'Runner tool leaked into process-local discovery'
+    }
+    Assert-NoVendorFiles
+    $vendorProof.isolated_discovery_and_false_ready=$true
+
+    $vendorProof.stage='review-decline'
+    $singleOffer=Api 'api/toolbox-offer' @{tools=@('rg')}
+    Assert-VendorOffer $singleOffer @('rg')
+    Assert-NoVendorFiles
+    $withoutConsentRejected=$false
+    try {
+      $null=Api 'api/toolbox-confirm' @{nonce=$singleOffer.nonce;consent=$false}
+    } catch {
+      $caught=$_.Exception
+      while ($null -ne $caught -and $caught -isnot [System.Net.WebException]) { $caught=$caught.InnerException }
+      if ($null -ne $caught -and $null -ne $caught.Response) {
+        $response=$caught.Response
+        $withoutConsentRejected=([int]$response.StatusCode -eq 409)
+        $response.Close()
+      }
+    }
+    Assert $withoutConsentRejected 'Confirm without explicit true was not rejected'
+    Assert-NoVendorFiles
+    $declined=Api 'api/toolbox-decline' @{nonce=$singleOffer.nonce}
+    Assert ($declined.state -ceq 'DECLINED' -and -not $declined.external_agent_authorized) 'Declining the one exact selected tool did not work'
+    Assert-NoVendorFiles
+    $vendorProof.before_consent_and_decline_no_vendor_files=$true
+    $vendorProof.explicit_false_rejected=$true
+
+    $vendorProof.stage='approved-real-provision'
+    $approved=Api 'api/toolbox-offer' @{tools=$selectedVendors}
+    Assert-VendorOffer $approved $selectedVendors
+    Assert-NoVendorFiles
+    $vendorProof.reviewed_tools=$selectedVendors
+    # This exact mode was opted in by the disposable runner's authorized QA trigger.
+    # Use AST Studio's actual confirmation endpoint, never curl/replace a vendor binary.
+    $done=Api 'api/toolbox-confirm' @{nonce=$approved.nonce;consent=$true}
+    $vendorProof.batch_state=@('INSTALLED','PARTIAL','FAILED') | Where-Object {$_ -ceq $done.state} | Select-Object -First 1
+    $vendorProof.install_states=@($done.tools | ForEach-Object {
+      Assert ($_.tool -cin $selectedVendors -and $_.state -cin @('READY','FAILED') -and $_.reason -cmatch '^[A-Z_]{1,44}$') 'Unexpected vendor response'
+      @{tool=$_.tool;state=$_.state;reason=$_.reason}
+    })
+    Assert ($done.state -ceq 'INSTALLED' -and @($done.tools).Count -eq $selectedVendors.Count -and -not $done.external_agent_authorized) 'Real vendor install did not completely succeed'
+    $vendorProof.stage='readback-pinned-payload'
+    $actualTools=@(Get-ChildItem -LiteralPath $vendorToolDir -Force | Sort-Object Name)
+    Assert ((($actualTools | ForEach-Object Name) -join ',') -ceq ($selectedVendors -join ',')) 'Not exactly the selected vendor directories'
+    $config=Get-Content -LiteralPath $vendorConfig -Raw | ConvertFrom-Json
+    Assert (@($config.PSObject.Properties).Count -eq $selectedVendors.Count) 'Tool receipt count did not match approved selection'
+    $vendorFiles+=@{path=$vendorConfig;sha=(Get-AstSha256Hex $vendorConfig)}
+    $vendorProof.tools=[ordered]@{}
+    foreach ($id in $selectedVendors) {
+      $pin=$pins[$id]
+      $listing=@($done.tools | Where-Object {$_.tool -ceq $id})
+      Assert ($listing.Count -eq 1 -and $listing[0].state -ceq 'READY' -and $listing[0].version -ceq $pin.version) 'Confirmed installer did not return the selected exact version'
+      $dir=Join-Path $vendorToolDir $id
+      $expectedDir=Join-Path $dir $pin.version
+      $expectedExe=Join-Path $expectedDir ($id+'.exe')
+      Assert ((Test-OwnPlainAncestorChain $expectedExe) -and
+              @(Get-ChildItem -LiteralPath $dir -Force).Count -eq 1 -and
+              @(Get-ChildItem -LiteralPath $expectedDir -Force).Count -eq 1) 'Vendor added files outside the exact final single-executable layout'
+      $sha=Get-AstSha256Hex $expectedExe
+      $status=Ast @('tool-status','--tool',$id)
+      $record=$config.PSObject.Properties[$id].Value
+      Assert ($sha -ceq $pin.exe -and (Get-Item -LiteralPath $expectedExe).Length -eq $pin.exeBytes -and
+              $record.path -ieq $expectedExe -and $record.version -ceq $pin.version -and
+              $record.sha256 -ceq $sha -and $record.vendor_sha256 -ceq $pin.payload -and $record.origin -ceq 'vendor' -and
+              $status.path -ieq $expectedExe -and $status.version -ceq $pin.version -and
+              $status.sha256 -ceq $sha -and $status.origin -ceq 'vendor' -and $status.state -ceq 'READY') 'Vendor receipt, byte hash, location or live health did not match'
+      $vendorFiles+=@{path=$expectedExe;sha=$sha}
+      $vendorProof.tools[$id]=@{version=$pin.version;exe_sha256=$sha;exe_bytes=$pin.exeBytes;payload_sha256_receipt=$pin.payload;origin='vendor'}
+    }
+
+    $vendorProof.stage='workflow-proofs'
+    $health=Api 'api/health'
+    Assert (-not $health.external_agent_authorized) 'Provisioning unexpectedly authorized AI'
+    $vendorProof.workflows=[ordered]@{}
+    foreach ($wf in $vendorFlows) {
+      $entry=$done.self_tests.PSObject.Properties[$wf].Value
+      Assert ($entry.verified -eq 1 -and $entry.job_id -cmatch '^J[0-9a-f]{14}$' -and
+              $done.workflows_ready.PSObject.Properties[$wf].Value -eq $true -and
+              $health.agent_ready.PSObject.Properties[$wf].Value -eq $true) 'Install did not run and verify the expected workflow automatically'
+      $original=Ast @('validate','--job',$entry.job_id)
+      Assert ($original.verified -eq 1 -and (Test-OwnPlainAncestorChain $original.manifest) -and
+              $original.manifest.StartsWith($env:AST_HOME+'\',[StringComparison]::OrdinalIgnoreCase)) 'Auto-run proof did not validate inside isolated vendor workspace'
+      $again=Ast @('self-test','--workflow',$wf)
+      Assert ($again.verified -eq 1 -and $again.cache_hits -eq 1 -and $again.agent_ready -and
+              $again.telemetry.ai_calls -eq 0 -and $again.telemetry.external_process_logs -eq 0) 'Vendor workflow did not reuse its validated proof'
+      $vendorFiles+=@{path=$original.manifest;sha=(Get-AstSha256Hex $original.manifest)}
+      $vendorProof.workflows[$wf]=@{first_auto_validation='PASS';verified=1;cached_replay='PASS';ai_calls_replay=0}
+    }
+    Assert (-not $health.agent_ready.'WF-IMAGE') 'Unrelated workflow became ready without its own test'
+    if ($VendorMode -ceq 'rg') {
+      foreach ($wf in @('WF-GLB','WF-CHARACTER','WF-ANIMATION')) {
+        Assert (-not $health.agent_ready.PSObject.Properties[$wf].Value) 'Unselected Node workflow falsely became ready'
+      }
+    }
+    $codeFile=Join-Path (Join-Path $setupRoot 'app\samples') 'sample.cs'
+    $codeHash=Get-AstSha256Hex $codeFile
+    $code=Api 'api/inspect' @{workflow='WF-GAMEPLAY';filename='sample.cs';query='Awake';bytes=[Convert]::ToBase64String([IO.File]::ReadAllBytes($codeFile))}
+    Assert ($code.state -ceq 'DONE' -and $code.success -eq 1 -and -not $code.PSObject.Properties['agent_ready']) 'Selected-file gameplay inspection did not validate independently'
+    $codeReceipt=Api ('api/receipt/'+$code.job_id)
+    Assert ($codeReceipt.workflow_id -ceq 'WF-GAMEPLAY' -and
+            $codeReceipt.items.PSObject.Properties['Upload'+$codeHash.Substring(0,20)].Value.input_hash -ceq $codeHash) 'Gameplay receipt did not match the selected source bytes'
+    $vendorProof.gameplay_selected_file_sha256=$codeHash
+    Stop-AstUi
+    Start-AstUi
+    $readiness=Api 'api/toolbox'
+    foreach ($wf in $vendorFlows) {
+      $row=@($readiness.workflows | Where-Object {$_.id -ceq $wf})
+      Assert ($row.Count -eq 1 -and $row[0].ready) 'Vendor-enabled readiness did not survive restart'
+    }
+    Assert (-not $readiness.external_agent_authorized) 'Restart unexpectedly authorized AI'
+    $vendorProof.readiness_persisted_without_external_ai=$true
+    $vendorProof.stage='PASS'
+  } catch {
+    # Do not print loopback URLs, exception arguments, nonce, credential or profile paths.
+    throw ('Vendor QA stopped at: ' + $vendorProof.stage)
+  } finally {
+    Stop-AstUi
+    $env:AST_HOME=$savedHome
+    $env:ProgramFiles=$savedProgramFiles
+    $env:ProgramW6432=$savedProgramW6432
+    $vendorProof | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $Out 'vendor-qa.json') -Encoding UTF8
+  }
+}
+
 $marker = Join-Path $env:AST_HOME 'preserve-user-data.txt'
 Set-Content -LiteralPath $marker -Value 'synthetic private data retention check' -Encoding Ascii
 $markSha = (Get-AstSha256Hex $marker)
@@ -409,18 +596,22 @@ $uninstallIntegrationPassed = ($uninstallIntegration.hkcu_64.read -and $uninstal
   -not ($uninstallIntegration.hkcu_64.present -or $uninstallIntegration.hkcu_32.present -or $uninstallIntegration.shortcut.present -or $uninstallIntegration.shortcut.diagnostic_unknown))
 Assert ((Get-AstSha256Hex $marker) -ceq $markSha) 'Uninstaller damaged retained user data'
 foreach ($fp in $proofs.Values) { Assert ((Get-AstSha256Hex $fp.path) -ceq $fp.sha) 'Uninstaller damaged a workflow proof' }
+foreach ($fp in $vendorFiles) { Assert ((Get-AstSha256Hex $fp.path) -ceq $fp.sha) 'Uninstaller damaged a per-user vendor file or workflow proof' }
 Assert (([Environment]::GetEnvironmentVariable('Path','Machine') -ceq $beforeMachine) -and
         ([Environment]::GetEnvironmentVariable('Path','User') -ceq $beforeUser)) 'Lifecycle changed PATH'
 @{ native_os = [Environment]::OSVersion.Version.ToString(); standard_user = $true; verified_profile = $profileFlags; installed_manifest_matched = $matched;
    setup_manifest_present = $true; workflow_results = $nativeResult; native_vendor_offer_decline = $offerCheck;
    selected_input_hashes = $sampleHash; toolbox_default_rows=40; toolbox_full_rows=47; locales = @('vi','en','zh-Hans');
-   locale_persisted = $true; no_tool_files_downloaded_or_bundled = $true; paths_unchanged = $true;
+   locale_persisted = $true; no_tools_bundled_by_setup = $true;
+   no_tool_files_downloaded_or_bundled = ($VendorMode -ceq 'none'); paths_unchanged = $true;
+   vendor_qa = $vendorProof; vendor_payload_retained = ($vendorFiles.Count -gt 0);
    uninstalled = ($installFilesRemoved -and $uninstallIntegrationPassed); user_data_retained = $true;
    payload_removed = $installFilesRemoved; before_uninstall_integration = $installIntegration;
    after_uninstall_integration = $uninstallIntegration; install_integration_pass = $installIntegrationPassed;
    uninstall_integration_clear = $uninstallIntegrationPassed;
    native_lifecycle_pass = ($installIntegrationPassed -and $installFilesRemoved -and $uninstallIntegrationPassed);
-   real_node_auto_download = 'NOT_RUN'; real_rg_auto_download = 'NOT_RUN'; ripgrep_baseline=$rgStatus;
+   real_node_auto_download = $(if ($VendorMode -ceq 'all') {'PASS'} else {'NOT_RUN'});
+   real_rg_auto_download = $(if ($VendorMode -cne 'none') {'PASS'} else {'NOT_RUN'}); ripgrep_baseline=$rgStatus;
    rendered_browser_screenshot = 'NOT_RUN'; external_ai = 'NOT_AUTHORIZED'
 } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $Out 'evidence.json') -Encoding UTF8
 

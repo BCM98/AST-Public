@@ -1,7 +1,8 @@
 param(
   [Parameter(Mandatory=$true)][string]$Setup,
   [Parameter(Mandatory=$true)][string]$ExpectedHash,
-  [Parameter(Mandatory=$true)][string]$Worker
+  [Parameter(Mandatory=$true)][string]$Worker,
+  [ValidateSet("none","rg","all")][string]$VendorMode = "none"
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
@@ -12,6 +13,17 @@ if (-not [Environment]::Is64BitProcess) { throw 'Use 64-bit PowerShell.' }
 $actual=(Get-FileHash -LiteralPath $Setup -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($actual -cne $ExpectedHash.ToLowerInvariant()) { throw 'Candidate digest not approved by independent stage check.' }
 $ref='b20a9e71d435df2d7fee023b656759cd54c660525b83c4641111237d63193026'
+if ($VendorMode -cne 'none') {
+  if ($env:GITHUB_REPOSITORY -cne 'BCM98/AST-Public' -or $env:GITHUB_REF -cne 'refs/heads/qa/ast-12-vendor' -or
+      $env:GITHUB_EVENT_NAME -cne 'push' -or $env:RUNNER_ARCH -cne 'X64' -or $actual -cne $ref) {
+    throw 'Vendor QA is restricted to the exact Windows x64 candidate on the hosted QA push branch.'
+  }
+  $vendorEvent=Get-Content -LiteralPath $env:GITHUB_EVENT_PATH -Raw | ConvertFrom-Json
+  if ($vendorEvent.after -cne $env:GITHUB_SHA -or $vendorEvent.ref -cne $env:GITHUB_REF -or
+      ([string]$vendorEvent.head_commit.message).TrimEnd([char[]]@([char]13,[char]10)) -cne ('QA: AST 1.2 vendor consent ' + $VendorMode)) {
+    throw 'Explicit vendor QA consent marker does not match the exact test mode and revision.'
+  }
+}
 $node=(Get-Command 'node.exe' -CommandType Application -ErrorAction Stop).Source
 $rgCommand=Get-Command 'rg.exe' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 $rg = if ($null -ne $rgCommand) { $rgCommand.Source } else { '' }
@@ -41,6 +53,7 @@ try {
   $args='-NoLogo -NoProfile -NonInteractive -File "'+$workerFile+'" -Setup "'+$exe+'" -NodeBinary "'+$node+'" -Out "'+$data+'"'
   $args += ' -ExpectedUserSid "'+$account.SID.Value+'"'
   if ($rg) { $args += ' -RgBinary "'+$rg+'"' }
+  if ($VendorMode -cne 'none') { $args += ' -VendorMode '+$VendorMode }
   $job=Start-Process -FilePath $winps -Credential $credential -LoadUserProfile -WorkingDirectory $base -ArgumentList $args -PassThru -RedirectStandardOutput (Join-Path $base 'worker.out') -RedirectStandardError (Join-Path $base 'worker.err')
   if (-not $job.WaitForExit(360000)) { $job.Kill(); throw 'Standard-user lifecycle timed out.' }
   $ev=Join-Path $data 'evidence.json'
@@ -59,6 +72,12 @@ try {
     $flags=Get-Content -LiteralPath $integration -Raw | ConvertFrom-Json
     Write-Host ($flags | ConvertTo-Json -Depth 6 -Compress)
   }
+  $vendorEvidence=Join-Path $data 'vendor-qa.json'
+  if ($VendorMode -cne 'none' -and (Test-Path -LiteralPath $vendorEvidence -PathType Leaf)) {
+    # Only allowlisted status/version/hash facts; no loopback URL, consent nonce or user path.
+    $vendorResult=Get-Content -LiteralPath $vendorEvidence -Raw | ConvertFrom-Json
+    Write-Host ($vendorResult | ConvertTo-Json -Depth 8 -Compress)
+  }
   if ($job.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $ev)) {
     if (Test-Path -LiteralPath (Join-Path $base 'worker.err')) {
       $err=Get-Content -LiteralPath (Join-Path $base 'worker.err') -Raw
@@ -72,6 +91,9 @@ try {
   $json=$summary | ConvertTo-Json -Depth 8
   Write-Host $json
   if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $json }
+  if ($VendorMode -cne 'none' -and ($result.vendor_qa.mode -cne $VendorMode -or $result.vendor_qa.stage -cne 'PASS' -or -not $result.vendor_payload_retained)) {
+    throw 'Requested vendor provisioning proof did not pass.'
+  }
   if ($result.native_lifecycle_pass -ne $true) {
     throw 'Native runtime evidence recorded; Windows install/uninstall integration has an unresolved check.'
   }

@@ -4,7 +4,7 @@ Set-StrictMode -Version Latest
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or $env:RUNNER_ARCH -ne 'X64') {
   throw 'This harness is only for an ephemeral GitHub-hosted Windows x64 runner.'
 }
-if ($env:GITHUB_REPOSITORY -cne 'BCM98/AST-Public' -or $env:GITHUB_REF -cne 'refs/heads/qa/ast-12-windows-native') { throw 'Unexpected QA repository or branch.' }
+if ($env:GITHUB_REPOSITORY -cne 'BCM98/AST-Public' -or $env:GITHUB_REF -cne 'refs/heads/qa/ast-12-vendor') { throw 'Unexpected QA repository or branch.' }
 $recipe = (Resolve-Path -LiteralPath $RecipeRoot).Path
 if (!(Test-Path -LiteralPath (Join-Path $recipe 'recipe-linux.sh') -PathType Leaf)) { throw 'Missing sealed recipe.' }
 $jobDir = Join-Path $env:RUNNER_TEMP ("ast-native-" + [Guid]::NewGuid().ToString('N'))
