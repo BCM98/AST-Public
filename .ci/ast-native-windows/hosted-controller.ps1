@@ -31,9 +31,9 @@ try {
   if (Get-LocalGroupMember -SID 'S-1-5-32-544' | Where-Object {$_.SID -eq $account.SID}) { throw 'QA user unexpectedly admin.' }
   $rx='*'+$account.SID.Value+':(OI)(CI)RX'
   $mod='*'+$account.SID.Value+':(OI)(CI)M'
-  & icacls.exe $base /grant $rx /quiet | Out-Null
+  & icacls.exe $base /grant $rx | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Could not grant isolated user read access.' }
-  & icacls.exe $data /grant $mod /quiet | Out-Null
+  & icacls.exe $data /grant $mod | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Could not grant isolated user evidence write access.' }
   $winps=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
   $args='-NoLogo -NoProfile -NonInteractive -File "'+$workerFile+'" -Setup "'+$exe+'" -NodeBinary "'+$node+'" -Out "'+$data+'"'
