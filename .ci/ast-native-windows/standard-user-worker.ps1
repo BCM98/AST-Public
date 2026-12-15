@@ -16,11 +16,81 @@ Assert (-not (Test-Path -LiteralPath $setupRoot)) 'Test account must be fresh'
 Assert (-not (Test-Path -LiteralPath $env:AST_HOME)) 'Test runtime data must be fresh'
 $beforeMachine = [Environment]::GetEnvironmentVariable('Path','Machine')
 $beforeUser = [Environment]::GetEnvironmentVariable('Path','User')
-$unreg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ASTPreview11'
-$shortcut = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\AST 1.1 Preview.lnk'
+$unregSubkey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\ASTPreview11'
+$launcherExpected = Join-Path $setupRoot 'AST-Preview.cmd'
+$uninstallerExpected = Join-Path $setupRoot 'Uninstall.exe'
+function Read-AstUninstallView([Microsoft.Win32.RegistryView]$View) {
+  $rootKey = $null
+  $key = $null
+  try {
+    $rootKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::CurrentUser,$View)
+    $key = $rootKey.OpenSubKey($unregSubkey,$false)
+    if ($null -eq $key) { return @{ read = $true; present = $false; expected_entry = $false } }
+    $display = [string]$key.GetValue('DisplayName','')
+    $target = ([string]$key.GetValue('UninstallString','')).Trim().Trim('"')
+    return @{ read = $true; present = $true;
+              expected_entry = ($display -ceq 'AST 1.1 Preview' -and $target -ieq $uninstallerExpected) }
+  } catch {
+    return @{ read = $false; present = $false; expected_entry = $false }
+  } finally {
+    if ($null -ne $key) { $key.Dispose() }
+    if ($null -ne $rootKey) { $rootKey.Dispose() }
+  }
+}
+function Get-AstShortcutState {
+  $userProfilePrefix = [IO.Path]::GetFullPath($env:USERPROFILE).TrimEnd('\')+'\'
+  $shellPrograms = [Environment]::GetFolderPath([Environment+SpecialFolder]::Programs,[Environment+SpecialFolderOption]::DoNotVerify)
+  $shellMenu = [Environment]::GetFolderPath([Environment+SpecialFolder]::StartMenu,[Environment+SpecialFolderOption]::DoNotVerify)
+  $candidates = [ordered]@{ shell_programs = $shellPrograms
+    shell_startmenu_programs = $(if ($shellMenu) { Join-Path $shellMenu 'Programs' } else { '' })
+    appdata_default = (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs') }
+  $results = [ordered]@{}
+  $anyPresent = $false
+  $anyVerified = $false
+  foreach ($id in $candidates.Keys) {
+    $dir = $candidates[$id]
+    if ([string]::IsNullOrWhiteSpace($dir) -or $dir -notmatch '^[A-Za-z]:\\') {
+      $results[$id] = @{recognized_user_folder=$false; folder_exists=$false; present=$false; expected_target=$false}
+      continue
+    }
+    $full = [IO.Path]::GetFullPath($dir)
+    if (-not $full.StartsWith($userProfilePrefix,[StringComparison]::OrdinalIgnoreCase)) {
+      $results[$id] = @{recognized_user_folder=$false; folder_exists=$false; present=$false; expected_target=$false}
+      continue
+    }
+    $candidate = Join-Path $full 'AST 1.1 Preview.lnk'
+    $isPresent = Test-Path -LiteralPath $candidate -PathType Leaf
+    $isVerified = $false
+    if ($isPresent) {
+      # Only open the already-existing .lnk for readback; never save or repair it.
+      try {
+        $item = Get-Item -LiteralPath $candidate
+        if ((($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0)) {
+          $shell = New-Object -ComObject WScript.Shell
+          $link = $shell.CreateShortcut($candidate)
+          $isVerified = ($link.TargetPath -ieq $launcherExpected -and $link.Arguments -ceq 'ui')
+        }
+      } catch { $isVerified = $false }
+    }
+    $results[$id] = @{recognized_user_folder=$true; folder_exists=(Test-Path -LiteralPath $full -PathType Container);
+                     present=$isPresent; expected_target=$isVerified}
+    $anyPresent = $anyPresent -or $isPresent
+    $anyVerified = $anyVerified -or $isVerified
+  }
+  return @{ present=$anyPresent; expected_target=$anyVerified; locations=$results }
+}
+function Get-AstInstallIntegration {
+  return @{ hkcu_64=(Read-AstUninstallView ([Microsoft.Win32.RegistryView]::Registry64));
+            hkcu_32=(Read-AstUninstallView ([Microsoft.Win32.RegistryView]::Registry32));
+            shortcut=(Get-AstShortcutState) }
+}
 $install = Start-Process -FilePath $Setup -ArgumentList '/S' -PassThru -Wait
 Assert ($install.ExitCode -eq 0) 'NSIS standard-user install exit code was not zero'
-Assert ((Test-Path -LiteralPath $unreg) -and (Test-Path -LiteralPath $shortcut)) 'Per-user install registration or shortcut missing'
+$installIntegration = Get-AstInstallIntegration
+$installIntegrationPassed = (($installIntegration.hkcu_64.expected_entry -or $installIntegration.hkcu_32.expected_entry) -and $installIntegration.shortcut.expected_target)
+@{ scope='standard-user per-user integration before running AST'; result=$installIntegration;
+   expected_integration_present=$installIntegrationPassed } |
+  ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $Out 'install-integration.json') -Encoding UTF8
 Assert (-not (Test-Path -LiteralPath $env:AST_HOME)) 'Setup unexpectedly initialized AST data'
 Assert (([Environment]::GetEnvironmentVariable('Path','Machine') -ceq $beforeMachine) -and
         ([Environment]::GetEnvironmentVariable('Path','User') -ceq $beforeUser)) 'Setup unexpectedly changed PATH'
@@ -135,10 +205,13 @@ $proofSha = (Get-FileHash -LiteralPath $proofManifest -Algorithm SHA256).Hash
 $uninstaller = Join-Path $setupRoot 'Uninstall.exe'
 $un = Start-Process -FilePath $uninstaller -ArgumentList '/S' -PassThru -Wait -WorkingDirectory $env:TEMP
 Assert ($un.ExitCode -eq 0) 'Uninstaller returned nonzero'
-for ($i=0; $i -lt 30 -and ((Test-Path -LiteralPath $setupRoot) -or (Test-Path -LiteralPath $unreg)); $i++) {
+for ($i=0; $i -lt 30 -and (Test-Path -LiteralPath $setupRoot); $i++) {
   Start-Sleep -Milliseconds 200
 }
-Assert ((-not (Test-Path -LiteralPath $setupRoot)) -and (-not (Test-Path -LiteralPath $unreg)) -and (-not (Test-Path -LiteralPath $shortcut))) 'Uninstaller did not remove program/registration/shortcut'
+$uninstallIntegration = Get-AstInstallIntegration
+$installFilesRemoved = -not (Test-Path -LiteralPath $setupRoot)
+$uninstallIntegrationPassed = ($uninstallIntegration.hkcu_64.read -and $uninstallIntegration.hkcu_32.read -and
+  -not ($uninstallIntegration.hkcu_64.present -or $uninstallIntegration.hkcu_32.present -or $uninstallIntegration.shortcut.present))
 Assert (((Get-FileHash -LiteralPath $marker -Algorithm SHA256).Hash -ceq $markSha) -and
         ((Get-FileHash -LiteralPath $proofManifest -Algorithm SHA256).Hash -ceq $proofSha)) 'Uninstaller damaged retained user data'
 Assert (([Environment]::GetEnvironmentVariable('Path','Machine') -ceq $beforeMachine) -and
@@ -146,7 +219,12 @@ Assert (([Environment]::GetEnvironmentVariable('Path','Machine') -ceq $beforeMac
 @{ native_os = [Environment]::OSVersion.Version.ToString(); standard_user = $true; installed_manifest_matched = $matched;
    png = 'PASS'; glb = 'PASS'; selected_input_hashes = $sampleHash; locales = @('vi','en','zh-Hans');
    locale_persisted = $true; no_tool_files_downloaded_or_bundled = $true; paths_unchanged = $true;
-   uninstalled = $true; user_data_retained = $true; real_node_auto_download = 'NOT_RUN';
+   uninstalled = ($installFilesRemoved -and $uninstallIntegrationPassed); user_data_retained = $true;
+   payload_removed = $installFilesRemoved; before_uninstall_integration = $installIntegration;
+   after_uninstall_integration = $uninstallIntegration; install_integration_pass = $installIntegrationPassed;
+   uninstall_integration_clear = $uninstallIntegrationPassed;
+   windows_release_ready = ($installIntegrationPassed -and $installFilesRemoved -and $uninstallIntegrationPassed);
+   real_node_auto_download = 'NOT_RUN';
    rendered_browser_screenshot = 'NOT_RUN'; external_ai = 'NOT_AUTHORIZED'
 } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $Out 'evidence.json') -Encoding UTF8
 

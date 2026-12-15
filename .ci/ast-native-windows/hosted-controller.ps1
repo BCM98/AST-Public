@@ -40,6 +40,11 @@ try {
   $job=Start-Process -FilePath $winps -Credential $credential -LoadUserProfile -WorkingDirectory $base -ArgumentList $args -PassThru -RedirectStandardOutput (Join-Path $base 'worker.out') -RedirectStandardError (Join-Path $base 'worker.err')
   if (-not $job.WaitForExit(360000)) { $job.Kill(); throw 'Standard-user lifecycle timed out.' }
   $ev=Join-Path $data 'evidence.json'
+  $integration=Join-Path $data 'install-integration.json'
+  if (Test-Path -LiteralPath $integration) {
+    $flags=Get-Content -LiteralPath $integration -Raw | ConvertFrom-Json
+    Write-Host ($flags | ConvertTo-Json -Depth 6 -Compress)
+  }
   if ($job.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $ev)) {
     if (Test-Path -LiteralPath (Join-Path $base 'worker.err')) {
       $err=Get-Content -LiteralPath (Join-Path $base 'worker.err') -Raw
@@ -53,6 +58,9 @@ try {
   $json=$summary | ConvertTo-Json -Depth 8
   Write-Host $json
   if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $json }
+  if ($result.windows_release_ready -ne $true) {
+    throw 'Native runtime evidence recorded; Windows install/uninstall integration has an unresolved check.'
+  }
 } finally {
   if ($null -ne $account) { Remove-LocalUser -SID $account.SID -ErrorAction SilentlyContinue }
 }
