@@ -4,5 +4,14 @@
   },
   "glb": {
     "name": "GLB structure inspection"
+  },
+  "rig": {
+    "name": "Raw GLB skin inspection"
+  },
+  "clip": {
+    "name": "GLB sampled joint movement"
+  },
+  "symbols": {
+    "name": "Read-only C# literal lookup"
   }
 }

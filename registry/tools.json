@@ -1,11 +1,437 @@
 {
-  "python": {
-    "description": "Python 3.12 with Pillow and psutil"
+  "blender": {
+    "name": "Blender",
+    "description": "Dựng và xử lý lưới FBX; luồng gốc cần adapter riêng.",
+    "status": "VERIFIED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-ENVIRONMENT",
+      "WF-LOD",
+      "WF-MESH"
+    ]
+  },
+  "Blender Python": {
+    "name": "Blender Python",
+    "description": "API tích hợp trong Blender, không phải gói cài riêng.",
+    "status": "VERIFIED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-ENVIRONMENT",
+      "WF-LOD",
+      "WF-MESH"
+    ]
+  },
+  "GLTFLoader": {
+    "name": "Three.js GLTFLoader",
+    "description": "Đọc dữ liệu hình học và hoạt ảnh GLB.",
+    "status": "VERIFIED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-GLB",
+      "WF-CHARACTER",
+      "WF-ANIMATION"
+    ]
+  },
+  "pillow": {
+    "name": "Pillow",
+    "description": "Giải mã ảnh, đọc RGBA và kênh alpha.",
+    "status": "VERIFIED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-IMAGE"
+    ]
+  },
+  "ffmpeg": {
+    "name": "FFmpeg",
+    "description": "Chuyển mã và kiểm tra video/âm thanh, ngoài luồng hiện hành.",
+    "status": "VERIFIED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": []
+  },
+  "git": {
+    "name": "Git",
+    "description": "Quản lý phiên bản mã và điểm khôi phục.",
+    "status": "VERIFIED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": []
+  },
+  "magick": {
+    "name": "ImageMagick",
+    "description": "Chỉnh ảnh hàng loạt; luồng hiện hành không cần công cụ này.",
+    "status": "VERIFIED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-IMAGE"
+    ]
   },
   "node": {
-    "description": "Node 22 or higher for GLB inspection"
+    "name": "Node.js",
+    "description": "Chạy bộ đọc GLB và kiểm mesh, skin, clip cục bộ.",
+    "status": "VERIFIED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-GLB",
+      "WF-CHARACTER",
+      "WF-ANIMATION",
+      "WF-ENVIRONMENT",
+      "WF-LOD"
+    ]
+  },
+  "psutil": {
+    "name": "psutil",
+    "description": "Đo tài nguyên cục bộ để giữ giới hạn RAM và đĩa.",
+    "status": "VERIFIED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-CHARACTER",
+      "WF-ENVIRONMENT",
+      "WF-ANIMATION",
+      "WF-IMAGE",
+      "WF-LOD",
+      "WF-GAMEPLAY",
+      "WF-RECOVERY",
+      "WF-DAO",
+      "WF-MESH",
+      "WF-GLB"
+    ]
+  },
+  "pwsh": {
+    "name": "PowerShell",
+    "description": "Chạy lệnh tự động hóa nền tảng; không cần để Studio chạy.",
+    "status": "VERIFIED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": []
+  },
+  "python": {
+    "name": "Python",
+    "description": "Chạy AST, kiểm đầu vào, cache và biên bản.",
+    "status": "VERIFIED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-CHARACTER",
+      "WF-ENVIRONMENT",
+      "WF-ANIMATION",
+      "WF-IMAGE",
+      "WF-LOD",
+      "WF-GAMEPLAY",
+      "WF-RECOVERY",
+      "WF-DAO",
+      "WF-MESH",
+      "WF-GLB"
+    ]
+  },
+  "rg": {
+    "name": "Ripgrep",
+    "description": "Tra định danh C# cố định trong tệp đã chọn.",
+    "status": "VERIFIED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-GAMEPLAY"
+    ]
+  },
+  "rtk": {
+    "name": "RTK",
+    "description": "Công cụ lọc đầu ra CLI; AST không đo mức tiết kiệm hạn mức của nó.",
+    "status": "VERIFIED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": []
+  },
+  "sqlite": {
+    "name": "SQLite",
+    "description": "Lập chỉ mục tìm kiếm công cụ và workflow qua Python.",
+    "status": "VERIFIED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-CHARACTER",
+      "WF-ENVIRONMENT",
+      "WF-ANIMATION",
+      "WF-IMAGE",
+      "WF-LOD",
+      "WF-GAMEPLAY",
+      "WF-RECOVERY",
+      "WF-DAO",
+      "WF-MESH",
+      "WF-GLB"
+    ]
   },
   "three": {
-    "description": "Three.js r187, pinned library files"
+    "name": "Three.js",
+    "description": "Thư viện 3D đã ghim để đọc hình học và clip.",
+    "status": "VERIFIED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-GLB",
+      "WF-CHARACTER",
+      "WF-ANIMATION",
+      "WF-ENVIRONMENT",
+      "WF-LOD"
+    ]
+  },
+  "uv": {
+    "name": "uv",
+    "description": "Quản lý môi trường Python tùy chọn.",
+    "status": "VERIFIED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": []
+  },
+  "Serena": {
+    "name": "Serena",
+    "description": "Trợ giúp điều hướng mã; cần thiết lập riêng.",
+    "status": "PARTIAL",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": []
+  },
+  "Unity": {
+    "name": "Unity",
+    "description": "Engine tạo log Unity; AST không tự cài Unity hay chạy Play Mode.",
+    "status": "PARTIAL",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-DAO"
+    ]
+  },
+  "mpfb": {
+    "name": "MPFB",
+    "description": "Add-on dựng người trong Blender; không tạo nhân vật trong AST.",
+    "status": "PARTIAL",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-CHARACTER"
+    ]
+  },
+  "AI Director": {
+    "name": "AI Director",
+    "description": "Điều phối dự án ngoài AST; không kèm mã hoặc cấu hình riêng.",
+    "status": "NOT_TESTED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": []
+  },
+  "Animation pipeline": {
+    "name": "Animation pipeline",
+    "description": "Nhãn quy trình hoạt ảnh, không phải ứng dụng tải được.",
+    "status": "NOT_TESTED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-ANIMATION"
+    ]
+  },
+  "Antigravity CLI": {
+    "name": "Antigravity CLI",
+    "description": "Công cụ AI riêng; AST không đăng nhập hoặc điều khiển tài khoản.",
+    "status": "NOT_TESTED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": []
+  },
+  "Asset catalog": {
+    "name": "Asset catalog",
+    "description": "Tham chiếu danh mục tài nguyên gốc; không kèm dữ liệu dự án.",
+    "status": "NOT_TESTED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-CHARACTER",
+      "WF-ENVIRONMENT",
+      "WF-ANIMATION",
+      "WF-IMAGE",
+      "WF-LOD",
+      "WF-GAMEPLAY",
+      "WF-RECOVERY",
+      "WF-DAO",
+      "WF-MESH",
+      "WF-GLB"
+    ]
+  },
+  "Character pipeline": {
+    "name": "Character pipeline",
+    "description": "Nhãn quy trình nhân vật, không phải công cụ tạo mẫu.",
+    "status": "NOT_TESTED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-CHARACTER"
+    ]
+  },
+  "Codex CLI": {
+    "name": "Codex CLI",
+    "description": "Agent nhận tác vụ và biên bản AST khi người dùng chủ động liên kết ngoài AST.",
+    "status": "NOT_TESTED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": []
+  },
+  "Environment pipeline": {
+    "name": "Environment pipeline",
+    "description": "Nhãn quy trình môi trường, không phải gói cài.",
+    "status": "NOT_TESTED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-ENVIRONMENT"
+    ]
+  },
+  "GLTFExporter": {
+    "name": "Three.js GLTFExporter",
+    "description": "Xuất glTF ngoài phạm vi bộ kiểm chỉ đọc.",
+    "status": "NOT_TESTED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-GLB"
+    ]
+  },
+  "MeshoptDecoder": {
+    "name": "MeshoptDecoder",
+    "description": "Giải mã mesh nén; không có trong bộ kiểm hiện hành.",
+    "status": "NOT_TESTED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-GLB"
+    ]
+  },
+  "Rigging": {
+    "name": "Rigging",
+    "description": "Nhãn kiểm đầu vào rig; không tự gắn xương.",
+    "status": "NOT_TESTED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-CHARACTER"
+    ]
+  },
+  "Three.js Sidecar": {
+    "name": "Three.js Sidecar",
+    "description": "Một tích hợp Three.js tham khảo; AST dùng thư viện ghim riêng.",
+    "status": "NOT_TESTED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-GLB"
+    ]
+  },
+  "URP": {
+    "name": "Unity URP",
+    "description": "Pipeline đồ họa Unity; không phải công cụ AST cài.",
+    "status": "NOT_TESTED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-DAO"
+    ]
+  },
+  "npm": {
+    "name": "npm",
+    "description": "Quản lý gói JavaScript; không cần cho bộ kiểm GLB kèm sẵn.",
+    "status": "NOT_TESTED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": []
+  },
+  "vite": {
+    "name": "Vite",
+    "description": "Máy chủ phát triển web; giao diện AST chạy máy chủ cục bộ riêng.",
+    "status": "NOT_TESTED",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": []
+  },
+  "@gltf-transform/core": {
+    "name": "glTF Transform Core",
+    "description": "Thư viện chỉnh glTF tham khảo; không được nạp trong bản này.",
+    "status": "NOT_FOUND",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-GLB"
+    ]
+  },
+  "Asset recovery": {
+    "name": "Asset recovery",
+    "description": "Tham chiếu quy trình khôi phục; không khôi phục tệp bị xóa.",
+    "status": "NOT_FOUND",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-RECOVERY"
+    ]
+  },
+  "Blender MCP": {
+    "name": "Blender MCP",
+    "description": "Tích hợp ngoài AST; không tự cài hay cấp quyền Blender.",
+    "status": "NOT_FOUND",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-ENVIRONMENT"
+    ]
+  },
+  "TypeScript global": {
+    "name": "TypeScript global",
+    "description": "Tham chiếu bản toàn máy, không yêu cầu cài toàn cục.",
+    "status": "NOT_FOUND",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": []
+  },
+  "UMA": {
+    "name": "UMA",
+    "description": "Thư viện avatar Unity, không dùng trong bộ kiểm AST.",
+    "status": "NOT_FOUND",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-CHARACTER"
+    ]
+  },
+  "glTFast": {
+    "name": "glTFast",
+    "description": "Gói nhập glTF vào Unity; không chứng nhận Unity từ kết quả AST.",
+    "status": "NOT_FOUND",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-GLB"
+    ]
+  },
+  "meshoptimizer": {
+    "name": "meshoptimizer",
+    "description": "Thư viện giảm hoặc nén lưới tham khảo, chưa nối vào AST.",
+    "status": "NOT_FOUND",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": [
+      "WF-LOD"
+    ]
+  },
+  "typescript": {
+    "name": "TypeScript",
+    "description": "Ngôn ngữ và trình biên dịch web; AST không đòi hỏi gói này.",
+    "status": "NOT_FOUND",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": []
+  },
+  "OPT01": {
+    "name": "OPT01",
+    "description": "Chỗ trống trên danh mục gốc, không có gói cài.",
+    "status": "NOT_FOUND",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": []
+  },
+  "OPT02": {
+    "name": "OPT02",
+    "description": "Chỗ trống trên danh mục gốc, không có gói cài.",
+    "status": "NOT_FOUND",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": []
+  },
+  "OPT03": {
+    "name": "OPT03",
+    "description": "Chỗ trống trên danh mục gốc, không có gói cài.",
+    "status": "NOT_FOUND",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": []
+  },
+  "OPT04": {
+    "name": "OPT04",
+    "description": "Chỗ trống trên danh mục gốc, không có gói cài.",
+    "status": "NOT_FOUND",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": []
+  },
+  "OPT05": {
+    "name": "OPT05",
+    "description": "Chỗ trống trên danh mục gốc, không có gói cài.",
+    "status": "NOT_FOUND",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": []
+  },
+  "OPT06": {
+    "name": "OPT06",
+    "description": "Chỗ trống trên danh mục gốc, không có gói cài.",
+    "status": "NOT_FOUND",
+    "status_scope": "Historical AST 1.0.0 only; use toolbox for current local availability",
+    "workflows": []
   }
 }

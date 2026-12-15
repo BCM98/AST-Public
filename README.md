@@ -1,33 +1,56 @@
-# AST 1.1 · Source Preview
+# AST · AI Shared Toolkit
 
-**Tiếng Việt:** Bộ công cụ độc lập kiểm ảnh và GLB cục bộ, có biên bản SHA-256, cache được kiểm lại, giao diện Việt–Anh–Trung giản thể và POM cho AI Agent.
-**English:** A local image and GLB verification toolkit with SHA-256 receipts, verified cache reuse, three UI languages and an operating guide for agents.
-**简体中文：** 在本地检查图像和 GLB 模型，支持 SHA-256 凭据、已验证的缓存、三语界面和智能体操作指南。
+**Bộ điều phối dùng chung cho tác nhân AI, giúp tối ưu cách dùng hạn mức bằng cách chia rõ luồng và không làm lại việc đã được kiểm.**
 
-| Workflow | What it does | Required |
+AST chia công việc theo vai trò, đầu vào, công cụ và tiêu chí kiểm. Công cụ cục bộ đảm nhiệm việc lặp lại như băm tệp, đếm tam giác, kiểm alpha và xác minh đầu ra. AST lưu điểm tiếp tục, biên bản từng tác vụ và tái dùng kết quả còn nguyên khi chạy cùng đầu vào. Chỉ đưa lên mô hình những điểm cần sáng tạo, lựa chọn hoặc phân tích lỗi mới. Cách này nhắm giảm lượt gọi AI thừa; không tăng, lách hay cam kết tiết kiệm một mức hạn mức cụ thể.
+
+**English:** A shared workflow coordinator for AI agents. Give each role a clear task, run repeatable checks locally, and reserve model calls for decisions that need them. Reuse verified results without claiming increased AI quotas. [English introduction](docs/INTRODUCTION.en.md)
+
+**简体中文：** 面向 AI 智能体的共享流程协调工具。明确分工，在本地完成可重复检查，复用已验证的结果，把模型调用留给需要判断的任务。不增加或绕过 AI 使用额度。[简体中文介绍](docs/INTRODUCTION.zh-Hans.md)
+
+[Giới thiệu đầy đủ](docs/INTRODUCTION.vi.md) · [POM cho tác nhân AI](docs/AI_AGENT_GUIDE.md) · [Luồng và skill sản xuất](docs/WORKFLOW_SKILLS.md)
+
+## AST có gì?
+
+**Chia luồng → chạy công cụ → kiểm và lưu → tiếp tục hoặc chuyển người duyệt.** Mỗi luồng có chủ việc, điều kiện chạy, đầu ra và điểm dừng. Nếu thiếu công cụ hoặc gặp lỗi ngoài hướng dẫn, đánh dấu bị chặn và giữ bằng chứng, không tự gọi đi gọi lại mô hình.
+
+| Thành phần | Dùng để làm gì? |
+| --- | --- |
+| **Danh mục công cụ** | Xem công cụ dùng vào việc gì, thuộc luồng nào, và phân biệt thứ đã phát hiện, đang thiếu, phải cài tay hoặc được hỗ trợ cài từ AST. |
+| **Skill cho tác nhân** | Hướng dẫn chia việc, chọn đúng công cụ, bảo vệ nguồn, kiểm và bàn giao. Có tài liệu skill không có nghĩa là đã cài vào mọi tác nhân hoặc AST tự chạy được luồng đó. |
+| **Luồng chạy được** | Dùng đúng phiên bản, kiểm đầu vào, chạy từng tác vụ và đối chiếu đầu ra. Các lệnh kiểm tra tự động chỉ xác nhận phần kỹ thuật đã khai báo. |
+| **Điểm lưu và bằng chứng** | Giữ mã tác vụ, SHA-256, biên bản, log và kết quả có thể kiểm lại; chỉ tái dùng cache nếu còn nguyên. |
+
+AST hữu ích khi các tác nhân cùng làm **map, UI, VFX, ánh sáng và hậu kỳ**. Các công đoạn dựng cảnh, thiết kế giao diện và chạy game vẫn diễn ra trong công cụ chuyên dụng của dự án. AST không mặc định mở Unity, dựng toàn bộ game, tạo ảnh AI hay đăng nhập các dịch vụ AI thay người dùng.
+
+### Mức hỗ trợ của bản Public
+
+Kiểm kê AST 1.0.0 gốc có **47 mục toolbox** (gồm chương trình, thư viện, bộ tích hợp, hồ sơ AI và mục chưa tìm thấy) và **111 mục skill tham chiếu**: 9 skill gắn luồng AST, 28 mục có mã liên kết, 74 mục tài liệu. Có **9 thư mục skill AST nguyên bản**. Đây là số mục danh mục, không phải số phần mềm cài được hay số luồng tự động. Dùng `list-tools` và `list-workflows` của chính bản đang mở để biết nó thực sự cung cấp gì. [Luồng và skill](docs/WORKFLOW_SKILLS.md) phân biệt đường chạy Public, chức năng nguồn gốc và cách dùng tham khảo.
+
+Bản xem trước 1.2 hiển thị **40 mục chính**; bật **Xem 47 dòng danh mục gốc** để thấy Blender Python riêng và sáu chỗ trống. Năm luồng thực thi trong bản xem trước:
+
+| Luồng | Đầu vào và đầu ra | Giới hạn |
 | --- | --- | --- |
-| WF-IMAGE | Reads PNG/JPEG, reports RGBA SHA-256, size, alpha bounds and channel ranges. Does not remove backgrounds. | Python 3.12, Pillow and psutil |
-| WF-GLB | Checks GLB structure and geometry through Three.js, counts triangles and UV problems. Reports embedded texture/material counts, not appearance. Does not simplify meshes, certify rigs or render scenes. | Python plus native Node.js 22+; pinned Three.js r187 is included |
+| `WF-IMAGE` | PNG/JPEG → kích thước, vùng alpha, dải RGBA và SHA-256 pixel | Không tạo ảnh hay tách nền |
+| `WF-GLB` | GLB → kiểm cấu trúc/lưới, tam giác, UV và tài nguyên nhúng | Không tạo rig, giảm lưới, dựng cảnh hoặc duyệt chất lượng vật liệu |
+| `WF-CHARACTER` | GLB → kiểm dữ liệu khớp và trọng số trước chuẩn hóa | Không gắn xương hoặc chứng nhận rig sản xuất |
+| `WF-ANIMATION` | GLB → kiểm clip và lấy mẫu chuyển động xương | Không tạo animation, mô phỏng hoặc duyệt chuyển động |
+| `WF-GAMEPLAY` | Tệp C# → tìm định danh và dòng có khớp bằng Ripgrep | Không sửa, biên dịch, quét toàn dự án hoặc chạy Unity |
 
-## Start locally
+Python 3.12 với Pillow/psutil cho bản nguồn này; ba luồng GLB cần Node.js ≥22 và Three.js r187 đi kèm; tra ký hiệu C# cần Ripgrep ≥15.2.0. Trên Windows x64, AST chỉ đưa ra hai gói tùy chọn qua mục Cài đặt: Node.js 26.15.0 và Ripgrep 15.2.0, chỉ tải sau khi duyệt đúng danh sách. Trên hệ khác, dùng bản cục bộ phù hợp và liên kết bằng CLI với xác nhận. Windows native của 1.2 chưa chạy. Giao diện cục bộ dùng tiếng Việt, English và 简体中文.
 
-Create your own Python 3.12 virtual environment and install the pinned packages in requirements.txt. AST_HOME must be absolute and outside the source checkout; it defaults to AST-Workspace in the home directory. In PowerShell set this only for the current session if needed. No tools are downloaded on startup.
+## Thử một tác vụ nhỏ
 
-    python -I -B -X utf8 launcher.py version
-    python -I -B -X utf8 launcher.py init
-    python -I -B -X utf8 launcher.py self-test --workflow WF-IMAGE
-    python -I -B -X utf8 launcher.py ui
+Với bản nguồn đã xác minh, dùng môi trường Python riêng. Trước khi tải phụ thuộc, xem `requirements.txt` và chọn cách cài phù hợp. `AST_HOME`, nếu đặt, là đường dẫn tuyệt đối có quyền ghi nằm ngoài mã nguồn. Không cần tải công cụ nặng để thử kiểm ảnh.
 
-Open the printed loopback URL in a browser on the same machine. Do not share the local URL or expose it over a network. Choose a language, use a built-in sample or choose a file you have permission to use, and download the verified receipt. Close with Ctrl+C. ast.cmd is a convenience wrapper for a configured environment, not an installer.
+```sh
+python -I -B -X utf8 launcher.py version
+python -I -B -X utf8 launcher.py init
+python -I -B -X utf8 launcher.py toolbox
+python -I -B -X utf8 launcher.py self-test --workflow WF-IMAGE
+python -I -B -X utf8 launcher.py ui
+```
 
-Use a detected compatible Node.js or link an already installed, trusted native binary explicitly:
+Mở địa chỉ cục bộ được in trên cùng máy; không chia sẻ URL phiên hoặc mở UI ra Internet. Chọn mẫu hoặc bản sao tài nguyên được phép dùng. Khi thiếu công cụ, đọc công dụng, luồng cần nó và nguồn chính thức trước khi quyết định tải. **Cài tất cả**, nếu được bản dùng hỗ trợ, chỉ áp dụng cho các mục được liệt kê rõ và có gói đã xác minh trên nền tảng đó. Những mục cài tay hoặc không được hỗ trợ vẫn báo riêng. Chỉ hiện **“Sẵn sàng cho tác nhân AI”** đối với luồng đã tự kiểm chạy thật và xác minh đầu ra.
 
-    python -I -B -X utf8 launcher.py tool-status --tool node
-    python -I -B -X utf8 launcher.py tool-link --tool node --source "<absolute trusted executable>" --confirm-link
-    python -I -B -X utf8 launcher.py self-test --workflow WF-GLB
-
-On compatible Windows x64 AST can offer the official pinned portable Node binary, only after a separate confirmation. Decline safely and continue using WF-IMAGE, or link a compatible local copy. No automatic offer on Linux/macOS. Actual Windows installation and RTX are **NOT RUN**. No external AI account, AST dependency on XCE, Unity, Blender, paid services or installed renderer is required.
-
-For job JSON, private workspaces, verification and agent boundaries, see [POM](docs/AI_AGENT_GUIDE.md) and [evidence template](docs/run-evidence.template.json). REVIEW_REQUIRED retains a human review gate. Available dependencies alone do not prove readiness; a validated workflow self-test does. This version does not claim game FPS, art approval or AI quota savings.
-
-[Apache-2.0 source](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+`REVIEW_REQUIRED` là cần người xem kết quả, không phải duyệt mỹ thuật. Công bố kiểm thử, bộ cài, nền tảng và tiết kiệm hạn mức chỉ theo bằng chứng của từng bản. Xem [giấy phép](LICENSE) và [thông báo bên thứ ba](THIRD_PARTY_NOTICES.md). AST và XCE là hai sản phẩm độc lập.

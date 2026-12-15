@@ -9,6 +9,7 @@ import threading
 
 from .base import HOME, ROOT, Blocked, read, save, within
 from .cli import doctor, init_data, self_test
+from .toolbox import Toolbox
 from .execute import assets, exact_binding, execute, find_job, reserve, validate, workflow, register_asset
 
 SAFE_LANGS = {"vi", "en", "zh-Hans"}
@@ -19,8 +20,13 @@ job_lock = threading.Lock()
 
 
 def register_browser(payload):
-    require_fields(payload, {"workflow", "filename", "bytes"})
+    if not isinstance(payload,dict) or "workflow" not in payload: raise Blocked("BAD_REQUEST")
     spec = workflow(payload["workflow"])
+    require_fields(payload, {"workflow", "filename", "bytes", *(("query",) if spec["module"]=="symbols" else ())})
+    if spec["module"]=="symbols":
+        import re
+        if not isinstance(payload["query"],str) or not re.fullmatch(r"[A-Za-z_]\w{1,55}", payload["query"]):
+            raise Blocked("BAD_REQUEST")
     filename = payload["filename"]
     if not isinstance(filename, str) or len(filename) > 120 or '/' in filename or chr(92) in filename or Path(filename).name != filename:
         raise Blocked("ASSET_SCOPE")
@@ -38,11 +44,11 @@ def register_browser(payload):
     p = within(HOME/"inputs"/(label+ext), HOME/"inputs")
     if not p.exists():
         with p.open("xb") as stream: stream.write(data)
-    category="mesh" if ext==".glb" else "evidence"
+    category="mesh" if ext==".glb" else ("code" if ext==".cs" else "evidence")
     if label not in assets():
         register_asset(label,p,"BrowserImport",h,category,internal=True)
     exact_binding(label,p,h,category)
-    job=reserve(spec["id"], {"assets":[label]}, "ASTUI")
+    job=reserve(spec["id"], {"assets":[label],**({"query":payload["query"]} if spec["module"]=="symbols" else {})}, "ASTUI")
     result=execute(job)
     if result["state"] in ("DONE","REVIEW_REQUIRED"):
         valid=validate(job)
@@ -65,6 +71,7 @@ def main():
     except ImportError:
         tool = None
 
+    toolbox = Toolbox(tool)
     token=secrets.token_urlsafe(32)
     prefix="/"+token+"/"
     locale=within(HOME/"config"/"locale.json")
@@ -104,6 +111,10 @@ def main():
                 user=read(locale).get("locale") if locale.is_file() else "vi"
                 return self.json({"locale":user if user in SAFE_LANGS else "vi","labels":locales})
             if key=="api/health":return self.json(doctor())
+            if key=="api/toolbox":return self.json(toolbox.summary())
+            if key=="intro":return self.send((ROOT/"README.md").read_bytes(),"text/plain")
+            if key in ("intro-vi","intro-en","intro-zh-Hans"):
+                return self.send((ROOT/"docs"/("INTRODUCTION."+key[6:]+".md")).read_bytes(),"text/plain")
             if key=="api/tools":
                 if tool is None:return self.json({"state":"UNSUPPORTED"})
                 state=tool.status("node")
@@ -135,6 +146,12 @@ def main():
                     lang=payload["locale"]
                     if lang not in SAFE_LANGS:raise Blocked("LOCALE")
                     save(locale,{"locale":lang});return self.json({"locale":lang})
+                if key=="api/toolbox-offer":
+                    require_fields(payload,{"tools"})
+                    return self.json(toolbox.offer(payload["tools"]))
+                if key=="api/toolbox-decline":
+                    require_fields(payload,{"nonce"})
+                    return self.json(toolbox.decide(payload["nonce"],consent=False))
                 if key=="api/tool-offer":
                     require_fields(payload,{"tool"})
                     if tool is None or payload["tool"]!="node":raise Blocked("UNSUPPORTED")
@@ -146,6 +163,11 @@ def main():
                 if not job_lock.acquire(blocking=False):
                     return self.json({"error":"BUSY"},409)
                 try:
+                    if key=="api/toolbox-confirm":
+                        require_fields(payload,{"nonce","consent"})
+                        if payload["consent"] is not True:
+                            raise Blocked("CONSENT_REQUIRED")
+                        return self.json(toolbox.decide(payload["nonce"],consent=True))
                     if key=="api/tool-install":
                         require_fields(payload,{"tool","nonce","consent"})
                         if tool is None or payload["tool"]!="node" or payload["consent"] is not True:
@@ -158,7 +180,7 @@ def main():
                         ans=register_browser(payload)
                     else: return self.json({"error":"NOT_FOUND"},404)
                     return self.json({k:ans[k] for k in ("state","job_id","success","total",
-                                       "cache_hits","verified","agent_ready") if k in ans})
+                                       "cache_hits","verified","agent_ready","telemetry") if k in ans})
                 finally:
                     job_lock.release()
             except (OSError,ValueError,RuntimeError,KeyError,Blocked,TypeError):

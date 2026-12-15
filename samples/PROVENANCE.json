@@ -4,7 +4,9 @@
   "upstream_assets_archive_sha256": "805ac07522723f3e730d56f8e0a4560f9404fa8e5cc3f9966217f5052c66ad4b",
   "files": {
     "sample.png": "images/AST-Public-Image-01.png",
-    "sample.glb": "AST-Public-Celadon-Baseline.glb"
+    "sample.glb": "AST-Public-Celadon-Baseline.glb",
+    "rig.glb": "AST contributors; original procedural 72-triangle robot-arm GLB, 3 joints, one synthetic clip; CC0-1.0",
+    "sample.cs": "AST contributors; original illustrative C# text; CC0-1.0"
   },
   "contains_game_data": false
 }

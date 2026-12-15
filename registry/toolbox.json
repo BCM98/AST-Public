@@ -1,0 +1,979 @@
+{
+  "schema": 1,
+  "source": "AST 1.0.0 verified historical registry",
+  "legacy_tool_count": 47,
+  "legacy_skill_counts": {
+    "total": 111,
+    "workflow": 9,
+    "linked_code": 28,
+    "reference_docs": 74
+  },
+  "tools": [
+    {
+      "id": "blender",
+      "legacy_id": "blender",
+      "name": "Blender",
+      "category": "program",
+      "mode": "MANUAL",
+      "legacy_status": "VERIFIED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-ENVIRONMENT",
+        "WF-LOD",
+        "WF-MESH"
+      ],
+      "official_url": "https://www.blender.org/download/",
+      "role": {
+        "vi": "Dựng và xử lý lưới FBX; luồng gốc cần adapter riêng.",
+        "en": "Model and process FBX; legacy workflows require a separate adapter.",
+        "zh-Hans": "建模并处理 FBX；旧工作流需要独立适配器。"
+      },
+      "names_in_default_view": [
+        "blender",
+        "Blender Python"
+      ]
+    },
+    {
+      "id": "Blender Python",
+      "legacy_id": "Blender Python",
+      "name": "Blender Python",
+      "category": "capability",
+      "mode": "REFERENCE",
+      "legacy_status": "VERIFIED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-ENVIRONMENT",
+        "WF-LOD",
+        "WF-MESH"
+      ],
+      "official_url": "https://docs.blender.org/api/current/",
+      "role": {
+        "vi": "API tích hợp trong Blender, không phải gói cài riêng.",
+        "en": "Blender’s embedded API, not a separate install.",
+        "zh-Hans": "Blender 内置 API，不需单独安装。"
+      }
+    },
+    {
+      "id": "GLTFLoader",
+      "legacy_id": "GLTFLoader",
+      "name": "Three.js GLTFLoader",
+      "category": "module",
+      "mode": "BUNDLED",
+      "legacy_status": "VERIFIED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-GLB",
+        "WF-CHARACTER",
+        "WF-ANIMATION"
+      ],
+      "official_url": "https://threejs.org/docs/#examples/en/loaders/GLTFLoader",
+      "role": {
+        "vi": "Đọc dữ liệu hình học và hoạt ảnh GLB.",
+        "en": "Read GLB geometry and animation.",
+        "zh-Hans": "读取 GLB 几何与动画。"
+      }
+    },
+    {
+      "id": "pillow",
+      "legacy_id": "Pillow",
+      "name": "Pillow",
+      "category": "library",
+      "mode": "RUNTIME",
+      "legacy_status": "VERIFIED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-IMAGE"
+      ],
+      "official_url": "https://pypi.org/project/pillow/",
+      "role": {
+        "vi": "Giải mã ảnh, đọc RGBA và kênh alpha.",
+        "en": "Decode images and inspect RGBA and alpha.",
+        "zh-Hans": "解码图像并检查 RGBA 与 Alpha。"
+      }
+    },
+    {
+      "id": "ffmpeg",
+      "legacy_id": "ffmpeg",
+      "name": "FFmpeg",
+      "category": "program",
+      "mode": "MANUAL",
+      "legacy_status": "VERIFIED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [],
+      "official_url": "https://ffmpeg.org/download.html",
+      "role": {
+        "vi": "Chuyển mã và kiểm tra video/âm thanh, ngoài luồng hiện hành.",
+        "en": "Transcode and inspect video/audio outside current workflows.",
+        "zh-Hans": "转码并检查音视频，未接入当前工作流。"
+      }
+    },
+    {
+      "id": "git",
+      "legacy_id": "git",
+      "name": "Git",
+      "category": "program",
+      "mode": "MANUAL",
+      "legacy_status": "VERIFIED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [],
+      "official_url": "https://git-scm.com/downloads",
+      "role": {
+        "vi": "Quản lý phiên bản mã và điểm khôi phục.",
+        "en": "Track code versions and restore points.",
+        "zh-Hans": "跟踪代码版本和恢复点。"
+      }
+    },
+    {
+      "id": "magick",
+      "legacy_id": "magick",
+      "name": "ImageMagick",
+      "category": "program",
+      "mode": "MANUAL",
+      "legacy_status": "VERIFIED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-IMAGE"
+      ],
+      "official_url": "https://imagemagick.org/script/download.php",
+      "role": {
+        "vi": "Chỉnh ảnh hàng loạt; luồng hiện hành không cần công cụ này.",
+        "en": "Batch image processing; the current workflow does not require it.",
+        "zh-Hans": "批量处理图像；当前工作流不需要它。"
+      }
+    },
+    {
+      "id": "node",
+      "legacy_id": "node",
+      "name": "Node.js",
+      "category": "program",
+      "mode": "MANUAL",
+      "legacy_status": "VERIFIED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-GLB",
+        "WF-CHARACTER",
+        "WF-ANIMATION",
+        "WF-ENVIRONMENT",
+        "WF-LOD"
+      ],
+      "official_url": "https://nodejs.org/en/download",
+      "role": {
+        "vi": "Chạy bộ đọc GLB và kiểm mesh, skin, clip cục bộ.",
+        "en": "Run local GLB, mesh, skin and clip checks.",
+        "zh-Hans": "运行本地 GLB、网格、蒙皮与动画检查。"
+      }
+    },
+    {
+      "id": "psutil",
+      "legacy_id": "psutil",
+      "name": "psutil",
+      "category": "library",
+      "mode": "RUNTIME",
+      "legacy_status": "VERIFIED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-CHARACTER",
+        "WF-ENVIRONMENT",
+        "WF-ANIMATION",
+        "WF-IMAGE",
+        "WF-LOD",
+        "WF-GAMEPLAY",
+        "WF-RECOVERY",
+        "WF-DAO",
+        "WF-MESH",
+        "WF-GLB"
+      ],
+      "official_url": "https://pypi.org/project/psutil/",
+      "role": {
+        "vi": "Đo tài nguyên cục bộ để giữ giới hạn RAM và đĩa.",
+        "en": "Measure local resources for memory and disk budgets.",
+        "zh-Hans": "测量本地资源以限制内存和磁盘用量。"
+      }
+    },
+    {
+      "id": "pwsh",
+      "legacy_id": "pwsh",
+      "name": "PowerShell",
+      "category": "program",
+      "mode": "MANUAL",
+      "legacy_status": "VERIFIED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [],
+      "official_url": "https://learn.microsoft.com/powershell/scripting/install/installing-powershell",
+      "role": {
+        "vi": "Chạy lệnh tự động hóa nền tảng; không cần để Studio chạy.",
+        "en": "Platform automation shell; Studio does not require it.",
+        "zh-Hans": "平台自动化终端；Studio 不依赖它。"
+      }
+    },
+    {
+      "id": "python",
+      "legacy_id": "python",
+      "name": "Python",
+      "category": "program",
+      "mode": "RUNTIME",
+      "legacy_status": "VERIFIED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-CHARACTER",
+        "WF-ENVIRONMENT",
+        "WF-ANIMATION",
+        "WF-IMAGE",
+        "WF-LOD",
+        "WF-GAMEPLAY",
+        "WF-RECOVERY",
+        "WF-DAO",
+        "WF-MESH",
+        "WF-GLB"
+      ],
+      "official_url": "https://www.python.org/downloads/",
+      "role": {
+        "vi": "Chạy AST, kiểm đầu vào, cache và biên bản.",
+        "en": "Run AST, validate inputs, cache and receipts.",
+        "zh-Hans": "运行 AST，验证输入、缓存和凭据。"
+      }
+    },
+    {
+      "id": "rg",
+      "legacy_id": "rg",
+      "name": "Ripgrep",
+      "category": "program",
+      "mode": "MANUAL",
+      "legacy_status": "VERIFIED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-GAMEPLAY"
+      ],
+      "official_url": "https://github.com/BurntSushi/ripgrep/releases",
+      "role": {
+        "vi": "Tra định danh C# cố định trong tệp đã chọn.",
+        "en": "Search a literal C# identifier in a selected file.",
+        "zh-Hans": "在所选文件中查找 C# 字面标识符。"
+      }
+    },
+    {
+      "id": "rtk",
+      "legacy_id": "rtk",
+      "name": "RTK",
+      "category": "program",
+      "mode": "MANUAL",
+      "legacy_status": "VERIFIED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [],
+      "official_url": "https://github.com/rtk-ai/rtk",
+      "role": {
+        "vi": "Công cụ lọc đầu ra CLI; AST không đo mức tiết kiệm hạn mức của nó.",
+        "en": "Filter command output; AST does not measure its quota savings.",
+        "zh-Hans": "过滤命令输出；AST 未测量配额节省量。"
+      }
+    },
+    {
+      "id": "sqlite",
+      "legacy_id": "sqlite",
+      "name": "SQLite",
+      "category": "library",
+      "mode": "RUNTIME",
+      "legacy_status": "VERIFIED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-CHARACTER",
+        "WF-ENVIRONMENT",
+        "WF-ANIMATION",
+        "WF-IMAGE",
+        "WF-LOD",
+        "WF-GAMEPLAY",
+        "WF-RECOVERY",
+        "WF-DAO",
+        "WF-MESH",
+        "WF-GLB"
+      ],
+      "official_url": "https://sqlite.org/download.html",
+      "role": {
+        "vi": "Lập chỉ mục tìm kiếm công cụ và workflow qua Python.",
+        "en": "Index tool and workflow search through Python.",
+        "zh-Hans": "通过 Python 建立工具和工作流索引。"
+      }
+    },
+    {
+      "id": "three",
+      "legacy_id": "three",
+      "name": "Three.js",
+      "category": "library",
+      "mode": "BUNDLED",
+      "legacy_status": "VERIFIED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-GLB",
+        "WF-CHARACTER",
+        "WF-ANIMATION",
+        "WF-ENVIRONMENT",
+        "WF-LOD"
+      ],
+      "official_url": "https://threejs.org/",
+      "role": {
+        "vi": "Thư viện 3D đã ghim để đọc hình học và clip.",
+        "en": "Pinned 3D library for geometry and clip inspection.",
+        "zh-Hans": "固定版本的 3D 库，用于几何与动画检查。"
+      }
+    },
+    {
+      "id": "uv",
+      "legacy_id": "uv",
+      "name": "uv",
+      "category": "program",
+      "mode": "MANUAL",
+      "legacy_status": "VERIFIED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [],
+      "official_url": "https://docs.astral.sh/uv/",
+      "role": {
+        "vi": "Quản lý môi trường Python tùy chọn.",
+        "en": "Optional Python environment manager.",
+        "zh-Hans": "可选的 Python 环境管理器。"
+      }
+    },
+    {
+      "id": "Serena",
+      "legacy_id": "Serena",
+      "name": "Serena",
+      "category": "addon",
+      "mode": "EXTERNAL",
+      "legacy_status": "PARTIAL",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [],
+      "official_url": "https://github.com/oraios/serena",
+      "role": {
+        "vi": "Trợ giúp điều hướng mã; cần thiết lập riêng.",
+        "en": "Code navigation; requires separate setup.",
+        "zh-Hans": "代码导航；需单独配置。"
+      }
+    },
+    {
+      "id": "Unity",
+      "legacy_id": "Unity",
+      "name": "Unity",
+      "category": "program",
+      "mode": "EXTERNAL",
+      "legacy_status": "PARTIAL",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-DAO"
+      ],
+      "official_url": "https://unity.com/download",
+      "role": {
+        "vi": "Engine tạo log Unity; AST không tự cài Unity hay chạy Play Mode.",
+        "en": "Engine producing Unity logs; AST neither installs Unity nor runs Play Mode.",
+        "zh-Hans": "生成 Unity 日志的引擎；AST 不安装 Unity 或运行 Play Mode。"
+      }
+    },
+    {
+      "id": "mpfb",
+      "legacy_id": "mpfb",
+      "name": "MPFB",
+      "category": "addon",
+      "mode": "MANUAL",
+      "legacy_status": "PARTIAL",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-CHARACTER"
+      ],
+      "official_url": "https://github.com/makehumancommunity/mpfb2",
+      "role": {
+        "vi": "Add-on dựng người trong Blender; không tạo nhân vật trong AST.",
+        "en": "Blender human-model add-on; does not generate characters in AST.",
+        "zh-Hans": "Blender 人体建模插件；AST 不生成角色。"
+      }
+    },
+    {
+      "id": "AI Director",
+      "legacy_id": "AI Director",
+      "name": "AI Director",
+      "category": "integration",
+      "mode": "REFERENCE",
+      "legacy_status": "NOT_TESTED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [],
+      "official_url": null,
+      "role": {
+        "vi": "Điều phối dự án ngoài AST; không kèm mã hoặc cấu hình riêng.",
+        "en": "External project coordination; no private code or configuration included.",
+        "zh-Hans": "外部项目协调；不包含私有代码或配置。"
+      }
+    },
+    {
+      "id": "Animation pipeline",
+      "legacy_id": "Animation pipeline",
+      "name": "Animation pipeline",
+      "category": "integration",
+      "mode": "REFERENCE",
+      "legacy_status": "NOT_TESTED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-ANIMATION"
+      ],
+      "official_url": null,
+      "role": {
+        "vi": "Nhãn quy trình hoạt ảnh, không phải ứng dụng tải được.",
+        "en": "Animation pipeline label, not a downloadable application.",
+        "zh-Hans": "动画流程标签，不是可下载应用。"
+      }
+    },
+    {
+      "id": "Antigravity CLI",
+      "legacy_id": "Antigravity CLI",
+      "name": "Antigravity CLI",
+      "category": "ai",
+      "mode": "EXTERNAL",
+      "legacy_status": "NOT_TESTED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [],
+      "official_url": null,
+      "role": {
+        "vi": "Công cụ AI riêng; AST không đăng nhập hoặc điều khiển tài khoản.",
+        "en": "Separate AI tool; AST does not log in or control accounts.",
+        "zh-Hans": "独立 AI 工具；AST 不登录或控制账户。"
+      }
+    },
+    {
+      "id": "Asset catalog",
+      "legacy_id": "Asset catalog",
+      "name": "Asset catalog",
+      "category": "integration",
+      "mode": "REFERENCE",
+      "legacy_status": "NOT_TESTED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-CHARACTER",
+        "WF-ENVIRONMENT",
+        "WF-ANIMATION",
+        "WF-IMAGE",
+        "WF-LOD",
+        "WF-GAMEPLAY",
+        "WF-RECOVERY",
+        "WF-DAO",
+        "WF-MESH",
+        "WF-GLB"
+      ],
+      "official_url": null,
+      "role": {
+        "vi": "Tham chiếu danh mục tài nguyên gốc; không kèm dữ liệu dự án.",
+        "en": "Legacy asset-catalog reference; no project data is distributed.",
+        "zh-Hans": "旧资源目录参考；不分发项目数据。"
+      }
+    },
+    {
+      "id": "Character pipeline",
+      "legacy_id": "Character pipeline",
+      "name": "Character pipeline",
+      "category": "integration",
+      "mode": "REFERENCE",
+      "legacy_status": "NOT_TESTED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-CHARACTER"
+      ],
+      "official_url": null,
+      "role": {
+        "vi": "Nhãn quy trình nhân vật, không phải công cụ tạo mẫu.",
+        "en": "Character workflow label, not a character generator.",
+        "zh-Hans": "角色流程标签，不是角色生成器。"
+      }
+    },
+    {
+      "id": "Codex CLI",
+      "legacy_id": "Codex CLI",
+      "name": "Codex CLI",
+      "category": "ai",
+      "mode": "EXTERNAL",
+      "legacy_status": "NOT_TESTED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [],
+      "official_url": "https://developers.openai.com/codex/cli/",
+      "role": {
+        "vi": "Agent nhận tác vụ và biên bản AST khi người dùng chủ động liên kết ngoài AST.",
+        "en": "An agent can consume AST inputs and receipts when the user configures it separately.",
+        "zh-Hans": "用户另行配置后，可让智能体读取 AST 输入与凭据。"
+      }
+    },
+    {
+      "id": "Environment pipeline",
+      "legacy_id": "Environment pipeline",
+      "name": "Environment pipeline",
+      "category": "integration",
+      "mode": "REFERENCE",
+      "legacy_status": "NOT_TESTED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-ENVIRONMENT"
+      ],
+      "official_url": null,
+      "role": {
+        "vi": "Nhãn quy trình môi trường, không phải gói cài.",
+        "en": "Environment workflow label, not an installer.",
+        "zh-Hans": "环境流程标签，不是安装包。"
+      }
+    },
+    {
+      "id": "GLTFExporter",
+      "legacy_id": "GLTFExporter",
+      "name": "Three.js GLTFExporter",
+      "category": "module",
+      "mode": "REFERENCE",
+      "legacy_status": "NOT_TESTED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-GLB"
+      ],
+      "official_url": "https://threejs.org/docs/#examples/en/exporters/GLTFExporter",
+      "role": {
+        "vi": "Xuất glTF ngoài phạm vi bộ kiểm chỉ đọc.",
+        "en": "glTF export, outside this read-only inspector.",
+        "zh-Hans": "导出 glTF；不在此只读检查器范围内。"
+      }
+    },
+    {
+      "id": "MeshoptDecoder",
+      "legacy_id": "MeshoptDecoder",
+      "name": "MeshoptDecoder",
+      "category": "module",
+      "mode": "REFERENCE",
+      "legacy_status": "NOT_TESTED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-GLB"
+      ],
+      "official_url": "https://github.com/zeux/meshoptimizer",
+      "role": {
+        "vi": "Giải mã mesh nén; không có trong bộ kiểm hiện hành.",
+        "en": "Decode compressed meshes; not in the current inspector.",
+        "zh-Hans": "解码压缩网格；当前检查器未集成。"
+      }
+    },
+    {
+      "id": "Rigging",
+      "legacy_id": "Rigging",
+      "name": "Rigging",
+      "category": "integration",
+      "mode": "REFERENCE",
+      "legacy_status": "NOT_TESTED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-CHARACTER"
+      ],
+      "official_url": null,
+      "role": {
+        "vi": "Nhãn kiểm đầu vào rig; không tự gắn xương.",
+        "en": "Rig review concept; does not create a skeleton.",
+        "zh-Hans": "绑定检查概念；不会自动创建骨架。"
+      }
+    },
+    {
+      "id": "Three.js Sidecar",
+      "legacy_id": "Three.js Sidecar",
+      "name": "Three.js Sidecar",
+      "category": "integration",
+      "mode": "REFERENCE",
+      "legacy_status": "NOT_TESTED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-GLB"
+      ],
+      "official_url": null,
+      "role": {
+        "vi": "Một tích hợp Three.js tham khảo; AST dùng thư viện ghim riêng.",
+        "en": "Three.js integration reference; AST uses its own pinned library.",
+        "zh-Hans": "Three.js 集成参考；AST 使用独立固定版本。"
+      }
+    },
+    {
+      "id": "URP",
+      "legacy_id": "URP",
+      "name": "Unity URP",
+      "category": "addon",
+      "mode": "EXTERNAL",
+      "legacy_status": "NOT_TESTED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-DAO"
+      ],
+      "official_url": "https://docs.unity3d.com/Manual/universal-render-pipeline.html",
+      "role": {
+        "vi": "Pipeline đồ họa Unity; không phải công cụ AST cài.",
+        "en": "Unity render pipeline; AST does not install it.",
+        "zh-Hans": "Unity 渲染管线；AST 不负责安装。"
+      }
+    },
+    {
+      "id": "npm",
+      "legacy_id": "npm",
+      "name": "npm",
+      "category": "program",
+      "mode": "MANUAL",
+      "legacy_status": "NOT_TESTED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [],
+      "official_url": "https://docs.npmjs.com/",
+      "role": {
+        "vi": "Quản lý gói JavaScript; không cần cho bộ kiểm GLB kèm sẵn.",
+        "en": "JavaScript package manager; not needed for the bundled inspector.",
+        "zh-Hans": "JavaScript 包管理器；内置 GLB 检查器不依赖它。"
+      }
+    },
+    {
+      "id": "vite",
+      "legacy_id": "vite",
+      "name": "Vite",
+      "category": "program",
+      "mode": "MANUAL",
+      "legacy_status": "NOT_TESTED",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [],
+      "official_url": "https://vite.dev/",
+      "role": {
+        "vi": "Máy chủ phát triển web; giao diện AST chạy máy chủ cục bộ riêng.",
+        "en": "Web development server; AST has its own loopback server.",
+        "zh-Hans": "Web 开发服务器；AST 自带回环服务器。"
+      }
+    },
+    {
+      "id": "@gltf-transform/core",
+      "legacy_id": "@gltf-transform/core",
+      "name": "glTF Transform Core",
+      "category": "library",
+      "mode": "REFERENCE",
+      "legacy_status": "NOT_FOUND",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-GLB"
+      ],
+      "official_url": "https://gltf-transform.dev/",
+      "role": {
+        "vi": "Thư viện chỉnh glTF tham khảo; không được nạp trong bản này.",
+        "en": "glTF editing reference; not loaded in this edition.",
+        "zh-Hans": "glTF 编辑参考库；此版本未加载。"
+      }
+    },
+    {
+      "id": "Asset recovery",
+      "legacy_id": "Asset recovery",
+      "name": "Asset recovery",
+      "category": "integration",
+      "mode": "REFERENCE",
+      "legacy_status": "NOT_FOUND",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-RECOVERY"
+      ],
+      "official_url": null,
+      "role": {
+        "vi": "Tham chiếu quy trình khôi phục; không khôi phục tệp bị xóa.",
+        "en": "Recovery workflow reference; does not restore deleted files.",
+        "zh-Hans": "恢复流程参考；不恢复已删除文件。"
+      }
+    },
+    {
+      "id": "Blender MCP",
+      "legacy_id": "Blender MCP",
+      "name": "Blender MCP",
+      "category": "integration",
+      "mode": "REFERENCE",
+      "legacy_status": "NOT_FOUND",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-ENVIRONMENT"
+      ],
+      "official_url": null,
+      "role": {
+        "vi": "Tích hợp ngoài AST; không tự cài hay cấp quyền Blender.",
+        "en": "External integration; does not install or authorize Blender.",
+        "zh-Hans": "外部集成；不安装或授权 Blender。"
+      }
+    },
+    {
+      "id": "TypeScript global",
+      "legacy_id": "TypeScript global",
+      "name": "TypeScript global",
+      "category": "capability",
+      "mode": "REFERENCE",
+      "legacy_status": "NOT_FOUND",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [],
+      "official_url": "https://www.typescriptlang.org/download/",
+      "role": {
+        "vi": "Tham chiếu bản toàn máy, không yêu cầu cài toàn cục.",
+        "en": "Global installation reference; not a requirement.",
+        "zh-Hans": "全局安装参考；不是必需项。"
+      }
+    },
+    {
+      "id": "UMA",
+      "legacy_id": "UMA",
+      "name": "UMA",
+      "category": "addon",
+      "mode": "EXTERNAL",
+      "legacy_status": "NOT_FOUND",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-CHARACTER"
+      ],
+      "official_url": "https://github.com/umasteeringgroup/UMA",
+      "role": {
+        "vi": "Thư viện avatar Unity, không dùng trong bộ kiểm AST.",
+        "en": "Unity avatar library, not used by AST’s validator.",
+        "zh-Hans": "Unity 角色库；AST 检查器未使用。"
+      }
+    },
+    {
+      "id": "glTFast",
+      "legacy_id": "glTFast",
+      "name": "glTFast",
+      "category": "addon",
+      "mode": "EXTERNAL",
+      "legacy_status": "NOT_FOUND",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-GLB"
+      ],
+      "official_url": "https://github.com/Unity-Technologies/com.unity.cloud.gltfast",
+      "role": {
+        "vi": "Gói nhập glTF vào Unity; không chứng nhận Unity từ kết quả AST.",
+        "en": "Unity glTF importer; AST checks do not certify Unity compatibility.",
+        "zh-Hans": "Unity glTF 导入包；AST 检查不代表 Unity 兼容性认证。"
+      }
+    },
+    {
+      "id": "meshoptimizer",
+      "legacy_id": "meshoptimizer",
+      "name": "meshoptimizer",
+      "category": "library",
+      "mode": "REFERENCE",
+      "legacy_status": "NOT_FOUND",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [
+        "WF-LOD"
+      ],
+      "official_url": "https://github.com/zeux/meshoptimizer",
+      "role": {
+        "vi": "Thư viện giảm hoặc nén lưới tham khảo, chưa nối vào AST.",
+        "en": "Mesh optimization/compression reference; not integrated in AST.",
+        "zh-Hans": "网格优化／压缩参考库；AST 尚未集成。"
+      }
+    },
+    {
+      "id": "typescript",
+      "legacy_id": "typescript",
+      "name": "TypeScript",
+      "category": "library",
+      "mode": "REFERENCE",
+      "legacy_status": "NOT_FOUND",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [],
+      "official_url": "https://www.typescriptlang.org/",
+      "role": {
+        "vi": "Ngôn ngữ và trình biên dịch web; AST không đòi hỏi gói này.",
+        "en": "Web language/compiler; not required by AST.",
+        "zh-Hans": "Web 语言／编译器；AST 不依赖它。"
+      }
+    },
+    {
+      "id": "OPT01",
+      "legacy_id": "OPT01",
+      "name": "OPT01",
+      "category": "placeholder",
+      "mode": "REFERENCE",
+      "legacy_status": "NOT_FOUND",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [],
+      "official_url": null,
+      "role": {
+        "vi": "Chỗ trống trên danh mục gốc, không có gói cài.",
+        "en": "Unnamed legacy slot; no installable package.",
+        "zh-Hans": "旧目录中的未命名占位项，无可安装软件包。"
+      }
+    },
+    {
+      "id": "OPT02",
+      "legacy_id": "OPT02",
+      "name": "OPT02",
+      "category": "placeholder",
+      "mode": "REFERENCE",
+      "legacy_status": "NOT_FOUND",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [],
+      "official_url": null,
+      "role": {
+        "vi": "Chỗ trống trên danh mục gốc, không có gói cài.",
+        "en": "Unnamed legacy slot; no installable package.",
+        "zh-Hans": "旧目录中的未命名占位项，无可安装软件包。"
+      }
+    },
+    {
+      "id": "OPT03",
+      "legacy_id": "OPT03",
+      "name": "OPT03",
+      "category": "placeholder",
+      "mode": "REFERENCE",
+      "legacy_status": "NOT_FOUND",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [],
+      "official_url": null,
+      "role": {
+        "vi": "Chỗ trống trên danh mục gốc, không có gói cài.",
+        "en": "Unnamed legacy slot; no installable package.",
+        "zh-Hans": "旧目录中的未命名占位项，无可安装软件包。"
+      }
+    },
+    {
+      "id": "OPT04",
+      "legacy_id": "OPT04",
+      "name": "OPT04",
+      "category": "placeholder",
+      "mode": "REFERENCE",
+      "legacy_status": "NOT_FOUND",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [],
+      "official_url": null,
+      "role": {
+        "vi": "Chỗ trống trên danh mục gốc, không có gói cài.",
+        "en": "Unnamed legacy slot; no installable package.",
+        "zh-Hans": "旧目录中的未命名占位项，无可安装软件包。"
+      }
+    },
+    {
+      "id": "OPT05",
+      "legacy_id": "OPT05",
+      "name": "OPT05",
+      "category": "placeholder",
+      "mode": "REFERENCE",
+      "legacy_status": "NOT_FOUND",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [],
+      "official_url": null,
+      "role": {
+        "vi": "Chỗ trống trên danh mục gốc, không có gói cài.",
+        "en": "Unnamed legacy slot; no installable package.",
+        "zh-Hans": "旧目录中的未命名占位项，无可安装软件包。"
+      }
+    },
+    {
+      "id": "OPT06",
+      "legacy_id": "OPT06",
+      "name": "OPT06",
+      "category": "placeholder",
+      "mode": "REFERENCE",
+      "legacy_status": "NOT_FOUND",
+      "provenance": "AST-1.0.0 registry",
+      "workflows": [],
+      "official_url": null,
+      "role": {
+        "vi": "Chỗ trống trên danh mục gốc, không có gói cài.",
+        "en": "Unnamed legacy slot; no installable package.",
+        "zh-Hans": "旧目录中的未命名占位项，无可安装软件包。"
+      }
+    }
+  ],
+  "workflows": [
+    {
+      "id": "WF-CHARACTER",
+      "skills": [
+        "ast-rig"
+      ],
+      "tools": [
+        "node",
+        "three",
+        "GLTFLoader"
+      ]
+    },
+    {
+      "id": "WF-ENVIRONMENT",
+      "skills": [
+        "ast-variants"
+      ],
+      "tools": [
+        "blender",
+        "node",
+        "three"
+      ]
+    },
+    {
+      "id": "WF-ANIMATION",
+      "skills": [
+        "ast-clip"
+      ],
+      "tools": [
+        "node",
+        "three",
+        "GLTFLoader"
+      ]
+    },
+    {
+      "id": "WF-IMAGE",
+      "skills": [
+        "ast-pixels"
+      ],
+      "tools": [
+        "python",
+        "pillow",
+        "psutil"
+      ]
+    },
+    {
+      "id": "WF-LOD",
+      "skills": [
+        "ast-lod"
+      ],
+      "tools": [
+        "blender",
+        "node",
+        "three"
+      ]
+    },
+    {
+      "id": "WF-GAMEPLAY",
+      "skills": [
+        "ast-symbols"
+      ],
+      "tools": [
+        "rg"
+      ]
+    },
+    {
+      "id": "WF-RECOVERY",
+      "skills": [
+        "ast-errors"
+      ],
+      "tools": [
+        "python"
+      ]
+    },
+    {
+      "id": "WF-DAO",
+      "skills": [
+        "ast-routes"
+      ],
+      "tools": [
+        "python"
+      ]
+    },
+    {
+      "id": "WF-MESH",
+      "skills": [
+        "ast-mesh"
+      ],
+      "tools": [
+        "blender"
+      ]
+    },
+    {
+      "id": "WF-GLB",
+      "skills": [
+        "ast-glb"
+      ],
+      "tools": [
+        "node",
+        "three",
+        "GLTFLoader"
+      ]
+    }
+  ]
+}

@@ -2,23 +2,31 @@
 const $=id=>document.getElementById(id);
 const post=(path,data)=>fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(async r=>{const j=await r.json();if(!r.ok)throw Error('blocked');return j});
 const get=path=>fetch(path).then(r=>r.json());
-let lang='vi', maps={}, result=null, pending=false, offer=null, node={};
+let lang='vi', maps={}, result=null, pending=false, offer=null, node={},
+    catalog=null, batch=null, batchResult=null, batchBusy=false, loadingCatalog=false;
+const selections=new Set();
 const t=(key,p={})=>(maps[lang]?.[key]||maps.en?.[key]||key).replace(/\{(\w+)\}/g,(_,k)=>p[k]||'');
 const wf=()=>$('workflow').value;
 const states={REVIEW_REQUIRED:'job.review',DONE:'job.done',BLOCKED:'job.genericError',FAILED:'job.genericError'};
 function paint(){
-  document.documentElement.lang=lang;$('locale').value=lang;document.title=t('app.title');
+  document.documentElement.lang=lang;$('locale').value=lang;document.title=t('app.title');$('read-intro').href='intro-'+lang;
   document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
-  $('scope').textContent=t(wf()==='WF-IMAGE'?'workflow.imageScope':'workflow.glbScope');
-  $('input').accept=wf()==='WF-IMAGE'?'.png,.jpg,.jpeg':'.glb';
+  const profiles={'WF-IMAGE':['image','.png,.jpg,.jpeg'],'WF-GLB':['glb','.glb'],'WF-CHARACTER':['rig','.glb'],
+      'WF-ANIMATION':['clip','.glb'],'WF-GAMEPLAY':['symbols','.cs']};
+  const [mode,ext]=profiles[wf()];
+  $('scope').textContent=t('workflow.'+mode+'Scope');
+  $('input').accept=ext; $('query-wrap').hidden=mode!=='symbols';
   $('sample').disabled=pending;$('inspect').disabled=pending;
   $('status').textContent=pending?t('job.running'):result?t(states[result.state]||'job.genericError'):t('health.notRun');
   $('ready').textContent=result?.verified===1&&result?.agent_ready?t('health.agentLocalOnly'):'';
   $('jobid').textContent=result?.job_id?t('job.id',{job:result.job_id}):'';
+  $('telemetry').textContent=result?.telemetry&&'ai_calls' in result.telemetry?t('intro.telemetry',
+      {cache:String(result.cache_hits||0),commands:String(result.telemetry.external_process_logs||0),ai:String(result.telemetry.ai_calls)}):'';
   $('receipt').hidden=!result?.job_id||!['REVIEW_REQUIRED','DONE'].includes(result.state);
   if(!$('receipt').hidden)$('receipt').href='api/receipt/'+result.job_id;
   $('tool-status').textContent=node.state==='READY'?t('dep.nameVersion',{tool:'Node.js',version:node.version}):t('dep.nodeStatus');
   $('offer').hidden=!(node.state==='MISSING'&&node.auto_install_supported===true);
+  paintCatalog();
 }
 async function run(which){
   if(pending)return;
@@ -31,10 +39,11 @@ async function run(which){
       const f=$('input').files[0];if(f.size>12000000)throw Error();
       const data=await f.arrayBuffer(), bytes=new Uint8Array(data);let raw='';
       for(let i=0;i<bytes.length;i+=16384)raw+=String.fromCharCode(...bytes.subarray(i,i+16384));
-      result=await post('api/inspect',{workflow,filename:f.name,bytes:btoa(raw)});
+      result=await post('api/inspect',{workflow,filename:f.name,bytes:btoa(raw),...(workflow==='WF-GAMEPLAY'?{query:$('symbol-query').value}: {})});
     }
   }catch{result={state:'BLOCKED'};}
   pending=false;paint();
+  if(which==='sample')await refreshCatalog();
 }
 $('locale').onchange=async()=>{const selected=$('locale').value;try{lang=(await post('api/locale',{locale:selected})).locale;}catch{}paint();};
 $('workflow').onchange=()=>{result=null;$('input').value='';paint();};
@@ -54,6 +63,98 @@ $('approve').onclick=async()=>{
  if(!offer||pending)return;const approved=offer.nonce;$('consent').close();offer=null;pending=true;paint();
  try{await post('api/tool-install',{tool:'node',nonce:approved,consent:true});}catch{}
  try{node=await get('api/tools');}catch{}
+ await refreshCatalog();
  pending=false;paint();
 };
-(async()=>{const setup=await get('api/locale');lang=setup.locale;maps=setup.labels;node=await get('api/tools');paint();})().catch(()=>{});
+const displayedDefault=row=>row.category!=='placeholder'&&row.id!=='Blender Python';
+const sourceRows=()=> (catalog?.rows||[]).filter(row=>$('tools-full-catalog').checked||displayedDefault(row));
+const listRows=()=> sourceRows().filter(row=>{
+ const scope=$('tool-scope').value;
+ return (scope==='all'||row.workflows.includes(scope))&&(!$('tools-missing').checked||row.state==='MISSING');
+});
+const autoRow=row=>catalog?.auto_install_supported===true&&row.state==='MISSING'&&row.mode==='AUTO_INSTALLABLE';
+function cell(row,content){
+ const c=document.createElement('td');typeof content==='string' ? c.textContent=content : c.append(content);
+ row.append(c);
+}
+function paintCatalog(){
+ const scope=$('tool-scope').value||'all';
+ const options=[['all',t('toolbox.all')],...(catalog?.workflows||[]).map(x=>[x.id,x.id+' · '+t(x.active?'toolbox.active':'toolbox.reference')])];
+ $('tool-scope').replaceChildren(...options.map(([value,label])=>new Option(label,value)));
+ if(options.some(([value])=>value===scope))$('tool-scope').value=scope;
+ const eligible=new Set((catalog?.rows||[]).filter(autoRow).map(x=>x.id));
+ for(const id of selections)if(!eligible.has(id))selections.delete(id);
+ const rows=listRows();
+ const focused=document.activeElement?.dataset?.toolSelect;
+ $('tool-rows').replaceChildren(...rows.map(tool=>{
+   const tr=document.createElement('tr');tr.dataset.tool=tool.id;
+   if(autoRow(tool)){
+    const box=document.createElement('input');box.type='checkbox';box.checked=selections.has(tool.id);box.disabled=batchBusy;
+    box.dataset.toolSelect=tool.id;box.setAttribute('aria-label',t('toolbox.select')+' '+tool.name);
+    box.onchange=()=>{box.checked?selections.add(tool.id):selections.delete(tool.id);paintCatalog();};cell(tr,box);
+   }else cell(tr,'—');
+   cell(tr,tool.name);
+   cell(tr,tool.role[lang]||tool.role.en);
+   cell(tr,tool.workflows.join(', ')||t('toolbox.optional'));
+   cell(tr,t('toolbox.state.'+tool.state)+(tool.version?' · '+tool.version:''));
+   const setup=document.createElement('span');setup.textContent=t('toolbox.mode.'+tool.mode);
+   if(tool.official_url?.startsWith('https://')){
+    const source=document.createElement('a');source.href=tool.official_url;source.target='_blank';source.rel='noopener noreferrer';
+    source.textContent=t('toolbox.source');setup.append(' · ',source);
+   }
+   cell(tr,setup);return tr;
+ }));
+ if(focused)$('tool-rows').querySelectorAll('[data-tool-select]').forEach(x=>{if(x.dataset.toolSelect===focused)x.focus({preventScroll:true});});
+ const profile=catalog?.workflows.find(x=>x.id===scope);
+ $('skills-scope').textContent=profile?t('toolbox.skills',{skills:profile.skills.join(', ')||'—'}):t('toolbox.skillsHint');
+ const ready=(catalog?.workflows||[]).filter(x=>x.active&&x.ready&&(!profile||x.id===profile.id)).map(x=>x.id);
+ $('toolbox-readiness').textContent=ready.length?t('toolbox.ready',{workflows:ready.join(', ')}):t('toolbox.notReady');
+ $('catalog-count').textContent=t('toolbox.count',{seen:String(rows.length),total:String(sourceRows().length)});
+ $('select-all-tools').disabled=batchBusy||!rows.some(autoRow);
+ $('review-tools').disabled=batchBusy||!selections.size;
+ $('refresh-tools').disabled=batchBusy||loadingCatalog;
+ const state=batchResult?.state;
+ $('toolbox-status').textContent=batchBusy?t('toolbox.working'):state?t('toolbox.result.'+state):'';
+ if(batchResult?.tools?.length)$('toolbox-status').append(' '+batchResult.tools.map(x=>x.tool+': '+t('toolbox.state.'+x.state)).join('; '));
+}
+async function refreshCatalog(){
+ loadingCatalog=true;paintCatalog();
+ try{const value=await get('api/toolbox');if(Array.isArray(value.rows))catalog=value;}catch{}
+ loadingCatalog=false;paintCatalog();
+}
+$('tool-scope').onchange=()=>{selections.clear();paintCatalog();};
+$('tools-missing').onchange=()=>paintCatalog();
+$('tools-full-catalog').onchange=()=>paintCatalog();
+$('select-all-tools').onclick=()=>{
+ selections.clear();listRows().filter(autoRow).forEach(x=>selections.add(x.id));paintCatalog();
+};
+$('refresh-tools').onclick=refreshCatalog;
+$('review-tools').onclick=async()=>{
+ if(batchBusy||!selections.size)return;
+ batchBusy=true;batchResult=null;paintCatalog();
+ try{
+  const plan=await post('api/toolbox-offer',{tools:[...selections]});
+  if(plan.state!=='CONSENT_REQUIRED'||!plan.nonce)throw Error();
+  batch=plan;
+  $('toolbox-offer-items').replaceChildren(...plan.items.map(x=>{
+   const li=document.createElement('li');li.textContent=x.tool+' · '+t('toolbox.offerDetails',{version:x.version,bytes:String(x.bytes),sha:x.sha256})+' · '+x.url;return li;
+  }));
+  $('toolbox-dialog').showModal();$('toolbox-decline').focus();
+ }catch{batchResult={state:'FAILED'};}
+ batchBusy=false;paintCatalog();
+};
+function declineBatch(){
+ const nonce=batch?.nonce;batch=null;
+ if(nonce)post('api/toolbox-decline',{nonce}).catch(()=>{});
+ batchResult={state:'DECLINED'};paintCatalog();
+}
+$('toolbox-decline').onclick=()=>{$('toolbox-dialog').close();declineBatch();};
+$('toolbox-dialog').addEventListener('cancel',declineBatch);
+$('toolbox-confirm').onclick=async()=>{
+ if(!batch||batchBusy)return;
+ const nonce=batch.nonce;batch=null;$('toolbox-dialog').close();
+ batchBusy=true;paintCatalog();
+ try{batchResult=await post('api/toolbox-confirm',{nonce,consent:true});}catch{batchResult={state:'FAILED'};}
+ selections.clear();batchBusy=false;await refreshCatalog();
+};
+(async()=>{const setup=await get('api/locale');lang=setup.locale;maps=setup.labels;node=await get('api/tools');paint();await refreshCatalog();})().catch(()=>{});

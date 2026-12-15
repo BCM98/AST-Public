@@ -94,7 +94,7 @@ def budget(s,heavy=False,gpu=False):
         require(s['cpu_pct']<93,'CPU đang bận')
         require(not any(m>800 for n in ['unity','blender'] for _,m in s['processes_pid_mb'].get(n,[])),'Có tác vụ sản xuất nặng đang chạy')
     if gpu:require(s['gpu_pct']!=None and s['gpu_pct']<60 and s['vram_total_mib']-s['vram_used_mib']>=768,'GPU chưa sẵn sàng')
-def spawn(cmd,log,work,timeout=120):
+def spawn(cmd,log,work,timeout=120,*,allowed=(0,)):
     """Chỉ dùng với tham số cố định do adapter tạo. Không chạy lệnh từ registry."""
     work=mkdir(work);log=within(log)
     env={k:v for k,v in os.environ.items() if k.upper() in ['PATH','PATHEXT','SYSTEMROOT','WINDIR','LOCALAPPDATA','APPDATA','USERPROFILE','COMSPEC','SYSTEMDRIVE','PROGRAMFILES','PROGRAMFILES(X86)','NUMBER_OF_PROCESSORS','PROCESSOR_ARCHITECTURE','HOMEDRIVE','HOMEPATH']}
@@ -105,5 +105,5 @@ def spawn(cmd,log,work,timeout=120):
         except subprocess.TimeoutExpired:
             p.kill();p.wait()
             raise Blocked('Quá hạn tiến trình AST '+str(p.pid))
-    if rc:raise RuntimeError('Tiến trình trả mã '+str(rc)+' • '+str(log))
+    if rc not in allowed:raise RuntimeError('Tiến trình trả mã '+str(rc)+' • '+str(log))
     return p.pid

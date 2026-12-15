@@ -1,15 +1,36 @@
 <!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AST Public</title><link rel="stylesheet" href="style.css"></head>
 <body><main>
 <header><div><h1 data-t="app.title">AST Public</h1><p data-t="app.scope"></p></div><label><span data-t="language.label"></span><select id="locale"><option value="vi">Tiếng Việt</option><option value="en">English</option><option value="zh-Hans">简体中文</option></select></label></header>
+<section aria-labelledby="intro-title" id="introduction">
+<h2 id="intro-title" data-t="intro.title"></h2><p data-t="intro.lead"></p>
+<ol><li data-t="intro.route"></li><li data-t="intro.cache"></li><li data-t="intro.agent"></li></ol>
+<p><a id="read-intro" href="intro" data-t="intro.more"></a> · <a href="guide" data-t="nav.help"></a></p>
+</section>
 <section aria-labelledby="work"><h2 id="work" data-t="nav.workflows"></h2>
-<label><span data-t="workflow.choose"></span><select id="workflow"><option value="WF-IMAGE" data-t="workflow.image"></option><option value="WF-GLB" data-t="workflow.glb"></option></select></label>
+<label><span data-t="workflow.choose"></span><select id="workflow"><option value="WF-IMAGE" data-t="workflow.image"></option><option value="WF-GLB" data-t="workflow.glb"></option><option value="WF-CHARACTER" data-t="workflow.rig"></option><option value="WF-ANIMATION" data-t="workflow.clip"></option><option value="WF-GAMEPLAY" data-t="workflow.symbols"></option></select></label>
 <p id="scope"></p><label><span data-t="asset.choose"></span><input id="input" type="file" accept=".png,.jpg,.jpeg"></label>
+<label id="query-wrap" hidden><span data-t="workflow.symbolQuery"></span><input id="symbol-query" value="Awake" maxlength="56"></label>
 <p class="buttons"><button id="inspect" data-t="job.useAsset"></button><button id="sample" data-t="job.useDemo"></button></p>
-<p id="status" aria-live="polite"></p><p id="ready" role="status"></p><p id="jobid"></p>
+<p id="status" aria-live="polite"></p><p id="telemetry"></p><p id="ready" role="status"></p><p id="jobid"></p>
 <a id="receipt" hidden data-t="job.downloadReceipt" download></a>
 </section>
 <section aria-labelledby="tools"><h2 id="tools" data-t="nav.tools"></h2>
-<p id="tool-status" aria-live="polite"></p><button id="offer" hidden data-t="dep.reviewOffer"></button>
+<p data-t="toolbox.what"></p><p id="toolbox-readiness" aria-live="polite"></p>
+<label><span data-t="toolbox.workflow"></span> <select id="tool-scope"></select></label>
+<label><input type="checkbox" id="tools-full-catalog"> <span data-t="toolbox.fullCatalog"></span></label>
+<label><input type="checkbox" id="tools-missing"> <span data-t="toolbox.missingOnly"></span></label>
+<p id="skills-scope"></p><p data-t="toolbox.catalogSource"></p><p id="catalog-count"></p>
+<div class="tool-table" tabindex="0"><table>
+<thead><tr><th scope="col" data-t="toolbox.select"></th><th scope="col" data-t="nav.tools"></th><th scope="col" data-t="toolbox.role"></th><th scope="col" data-t="toolbox.workflow"></th><th scope="col" data-t="toolbox.state"></th><th scope="col" data-t="toolbox.setup"></th></tr></thead>
+<tbody id="tool-rows"></tbody></table></div>
+<p class="buttons"><button id="select-all-tools" type="button" data-t="toolbox.selectAll"></button>
+<button id="review-tools" type="button" data-t="toolbox.review"></button>
+<button id="refresh-tools" type="button" data-t="toolbox.refresh"></button></p>
+<p id="toolbox-status" role="status"></p>
+<dialog id="toolbox-dialog"><h3 data-t="toolbox.consentTitle"></h3><p data-t="toolbox.beforeConsent"></p>
+<ul id="toolbox-offer-items"></ul><button id="toolbox-decline" type="button" data-t="dep.notNow" autofocus></button>
+<button id="toolbox-confirm" type="button" data-t="dep.approve"></button></dialog>
+<details><summary data-t="toolbox.singleNode"></summary><p id="tool-status" aria-live="polite"></p><button id="offer" hidden data-t="dep.reviewOffer"></button></details>
 <dialog id="consent"><h3 data-t="dep.consentTitle"></h3><p id="offerinfo"></p><p id="offerurl"></p><button id="decline" data-t="dep.notNow" autofocus></button><button id="approve" data-t="dep.approve"></button></dialog>
 </section>
 <footer><a href="guide" data-t="nav.help"></a></footer>

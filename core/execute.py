@@ -9,10 +9,10 @@ def tool_info(n):
         path=Path(sys.executable).resolve()
         require(sys.version_info[:2]==(3,12),'Python 3.12 required')
         return dict(path=str(path),sha256=digest(path),version=sys.version.split()[0])
-    require(n=='node','Unsupported tool')
+    require(n in ('node','rg'),'Unsupported tool')
     from .tool_provisioning import ToolProvisioner
     info=ToolProvisioner(HOME).status(n)
-    require(info['state']=='READY','Node tool unavailable; check or link in AST: '+info['reason'])
+    require(info['state']=='READY',n+' unavailable; check or link in AST: '+info['reason'])
     return info
 def binary(n):return tool_info(n)['path']
 def three_root():
@@ -25,6 +25,7 @@ def three_root():
     return package
 def signature(wf):
     code=['core/base.py','core/catalog.py','core/execute.py']
+    if wf['tool'] in ('node','rg'):code.append('core/tool_provisioning.py')
     if 'node' in wf['dependencies']:code+=['adapters/nodejs/review.mjs','registry/three.lock.json']
     if 'blender' in wf['dependencies']:code.append('adapters/blender/produce.py')
     if wf['module']=='errors':code.append('knowledge/solutions.json')
@@ -48,12 +49,24 @@ def node_check(path,mode,out,log,temp):
     spawn([binary('node'),'--max-old-space-size=384',str(ROOT/'adapters/nodejs/review.mjs'),str(path),str(three_root()),mode,str(out)],log,temp,60)
     info=read(out);require(info['triangles']>0 and info['meshes']>0,'Thiếu mesh GLB')
     return info
+def symbols(p,query,log,temp):
+    require(p.stat().st_size<=2*1024**2,'C# text exceeds 2 MiB')
+    p.read_text(encoding='utf-8-sig')  # No binary or alternate encoding mode.
+    # Fixed literal word, one registered file. No regex, recursive discovery, or config file.
+    spawn([binary('rg'),'--no-config','--no-heading','--color','never',
+                  '--line-number','--only-matching','--fixed-strings','--word-regexp',
+                  '--max-count','500','--text','--',query,str(p)],log,temp,25,allowed=(0,1))
+    rows = log.read_text(encoding='utf-8').splitlines()
+    require(all(re.fullmatch(r'[0-9]+:'+re.escape(query),line) for line in rows),'Invalid symbol result')
+    return dict(query=query, lines=sorted({int(line.partition(':')[0]) for line in rows}),
+                match_rows=len(rows), truncated= len(rows)>=500, scope='Literal text, not C# parsing or compilation')
 def action(wf,p,opts,out,logs,temp):
     mode=wf['module']
     if mode=='pixels':data=pixels(p)
-    elif mode=='glb':data=node_check(p,mode,out/'review.json',logs/'node.log',temp)
+    elif mode in ('glb','rig','clip'):data=node_check(p,mode,out/'review.json',logs/'node.log',temp)
+    elif mode=='symbols':data=symbols(p,opts['query'],logs/'rg.log',temp)
     else: raise Blocked('Bước chưa đăng ký')
-    summary={'mode':mode,'technical_status':'VERIFIED','art_status':'REVIEW_REQUIRED' if mode in ('glb','pixels') else 'NOT_TESTED','result':data}
+    summary={'mode':mode,'technical_status':'VERIFIED','art_status':'REVIEW_REQUIRED' if mode in ('glb','pixels','rig','clip') else 'NOT_TESTED','result':data}
     save(out/'qa.json',summary)
 def receipt(out):
     require((out/'qa.json').is_file(),'Thiếu QA')
@@ -117,7 +130,7 @@ def validate(jid):
         require(verify(ref,cache_key(sig,a,s['input'])),'Kiểm tra đầu ra thất bại '+name)
     return dict(job_id=jid,verified=len(s['items']),state=s['state'],manifest=str(report))
 def brief(s):
-    return dict(job_id=s['job_id'],state=s['state'],total=len(s['input']['assets']),success=len(s['items']),error_count=len(s['errors']),cache_hits=s['cache_hits'],resumed=s['skipped'],last_error=s['errors'][-1:] or None,evidence=str(find_job(s['job_id'])/s.get('manifest','state.json')))
+    return dict(job_id=s['job_id'],state=s['state'],total=len(s['input']['assets']),success=len(s['items']),error_count=len(s['errors']),cache_hits=s['cache_hits'],telemetry=s.get('telemetry',{}),resumed=s['skipped'],last_error=s['errors'][-1:] or None,evidence=str(find_job(s['job_id'])/s.get('manifest','state.json')))
 def execute(jid,stop_after=None):
     folder=find_job(jid)
     with lock(jid):
@@ -162,7 +175,7 @@ def execute(jid,stop_after=None):
             state='REVIEW_REQUIRED' if any(v['art_status']=='REVIEW_REQUIRED' for v in s['items'].values()) else 'DONE'
             manifest=folder/('manifest-'+str(s['attempts'])+'.json')
             save(manifest,dict(schema_version='1.0',job_id=jid,agent=s['agent'],workflow_id=w['id'],signature=sig,items=s['items'],
-                 sources=[assets()[name] for name in opts['assets']],mapping={'coordinate_system':'glTF Y-up (WF-GLB only)','materials':'Counts and names; no appearance test','textures':'Embedded texture count only','read_only':True,'rig_certified':False,'LOD':None},state=state))
+                 sources=[assets()[name] for name in opts['assets']],mapping={'coordinate_system':'glTF Y-up' if w['module'] in ('glb','rig','clip') else None,'materials':'Counts and names; no appearance test','textures':'Embedded texture count only','read_only':True,'rig_certified':False,'LOD':None},state=state))
             s.update(state=state,manifest=manifest.name,manifest_sha256=digest(manifest),finished=utc())
         except Exception as ex:
             msg=str(ex);log=folder/'logs'/('error-'+str(s['attempts'])+'.txt')

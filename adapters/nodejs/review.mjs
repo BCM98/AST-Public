@@ -13,6 +13,46 @@ const data=JSON.parse(buf.toString('utf8',start,bin));
 ensure(buf.readUInt32LE(16)===0x4e4f534a && buf.readUInt32LE(bin+4)===0x004e4942 && bin+8+buf.readUInt32LE(bin)===buf.length,'Chunk không hợp lệ');
 ensure(data.buffers.length===1 && !data.buffers[0].uri && !(data.images||[]).some(i=>i.uri),'GLB tham chiếu tệp ngoài');
 for(const v of data.bufferViews)ensure(v.buffer===0 && (v.byteOffset||0)>=0 && (v.byteOffset||0)+v.byteLength<=data.buffers[0].byteLength,'Buffer vượt biên');
+// GLTFLoader can normalize a zero-weight vertex. Inspect the original bytes first.
+let rawSkinnedVertices=0,rawMaxWeightDrift=0;
+function v4(id,kind){
+ const a=data.accessors?.[id],v=data.bufferViews?.[a?.bufferView];
+ const floats=a?.componentType===5126, width=({5121:1,5123:2,5126:4})[a?.componentType];
+ ensure(a?.type==='VEC4'&&v&&width&&!a.sparse&&Number.isSafeInteger(a.count)&&a.count>0&&a.count<=1000000,'Unsupported skin accessor');
+ ensure(kind==='joint' ? (!floats&&!a.normalized) : (floats&&!a.normalized || !floats&&a.normalized===true),'Invalid skin format');
+ const base=a.byteOffset??0,off=v.byteOffset??0,stride=v.byteStride??4*width;
+ ensure([base,off,stride,v.byteLength].every(Number.isSafeInteger)&&base>=0&&off>=0&&stride>=4*width&&stride<=252&&
+        base+(a.count-1)*stride+4*width<=v.byteLength&&bin+8+off+v.byteLength<=buf.length,'Skin accessor outside buffer');
+ return {count:a.count,get(i,k){const pos=bin+8+off+base+i*stride+k*width;
+  const x=floats?buf.readFloatLE(pos):width===2?buf.readUInt16LE(pos):buf.readUInt8(pos);
+  return a.normalized ? x/(width===2?65535:255) : x;
+ }};
+}
+if(['rig','clip'].includes(mode)){
+ for(const node of data.nodes||[]){
+  if(node.skin===undefined)continue;
+  const skin=data.skins?.[node.skin], mesh=data.meshes?.[node.mesh], joints=skin?.joints, nodes=data.nodes;
+  ensure(Array.isArray(joints)&&joints.length>0&&new Set(joints).size===joints.length&&
+         joints.every(i=>Number.isSafeInteger(i)&&i>=0&&i<nodes.length)&&mesh?.primitives?.length,'Invalid skin');
+  for(const primitive of mesh.primitives){
+   const a=primitive.attributes;
+   ensure(a.JOINTS_1===undefined&&a.WEIGHTS_1===undefined,'Multiple weight sets are not supported');
+   const ids=v4(a.JOINTS_0,'joint'),weights=v4(a.WEIGHTS_0,'weight');
+   ensure(ids.count===weights.count&&ids.count===data.accessors?.[a.POSITION]?.count,'Skin vertex counts differ');
+   rawSkinnedVertices+=ids.count;ensure(rawSkinnedVertices<=1500000,'Too many skinned vertices');
+   for(let i=0;i<ids.count;i++){
+    let total=0;
+    for(let k=0;k<4;k++){
+     const joint=ids.get(i,k),w=weights.get(i,k);
+     ensure(Number.isFinite(w)&&w>=0&&w<=1&&joint<joints.length,'Invalid raw joint or weight');
+     total+=w;
+    }
+    rawMaxWeightDrift=Math.max(rawMaxWeightDrift,Math.abs(total-1));
+    ensure(Math.abs(total-1)<=0.012,'Raw skin weight sum does not equal 1');
+   }
+  }
+ }
+}
 const textures=(data.textures||[]).length;
 const materials=(data.materials||[]).map((m,i)=>m.name||String(i));
 data.materials=materials.map(name=>({name}));delete data.images;delete data.textures;
@@ -53,7 +93,7 @@ gltf.scene.traverse(o=>{
  }
 });
 ensure(meshes>0 && Number.isInteger(triangles) && triangles>0,'Không có hình học');
-if(['rig','clip'].includes(mode))ensure(skinned>0 && bones.size>0 && maxWeightDrift<.01,'Thiếu rig');
+if(['rig','clip'].includes(mode))ensure(rawSkinnedVertices>0 && skinned>0 && bones.size>0 && maxWeightDrift<.01,'Thiếu rig');
 const mixer=new THREE.AnimationMixer(gltf.scene);
 let moving=0,expressions=0;
 const clips=gltf.animations.map(clip=>{
@@ -77,5 +117,5 @@ const clips=gltf.animations.map(clip=>{
 });
 if(mode==='clip')ensure(clips.length>0 && moving>0,'Không có chuyển động');
 const staticMorph=clips.filter(c=>!c.morph).map(c=>c.name);
-const warnings=staticMorph.length ? ['Có '+staticMorph.length+' clip khuôn mặt không đổi trọng số, cần kiểm tra trước khi tích hợp']:[];
-fs.writeFileSync(out,JSON.stringify({meshes,triangles,materials,textures,uvTriangles,degenerateUV,skinned,bones:[...bones],clips,moving,expressions,staticMorph,warnings,maxWeightDrift,three:THREE.REVISION,scope:'Dữ liệu 3D và pose, chưa render vật liệu'},null,2),{flag:'wx'});
+const warnings=(data.animations||[]).some(a=>a.channels?.some(c=>c.target?.path==='weights'))&&!expressions ? ['Morph tracks are present but no value changed.']:[];
+fs.writeFileSync(out,JSON.stringify({meshes,triangles,materials,textures,uvTriangles,degenerateUV,skinned,bones:[...bones],clips,moving,expressions,staticMorph,warnings,maxWeightDrift,three:THREE.REVISION,rawSkinnedVertices,rawMaxWeightDrift,scope:'Dữ liệu 3D và pose; không chứng nhận rig, vật liệu, hay mô phỏng'},null,2),{flag:'wx'});

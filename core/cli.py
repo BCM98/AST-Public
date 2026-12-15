@@ -19,13 +19,27 @@ def doctor():
 
 def sample_inputs(name):
     name=workflow(name)['id']
-    image=(name=='WF-IMAGE')
-    label='ASTDemoImage' if image else 'ASTDemoGLB'
-    b=ROOT/'samples'/('sample.png' if image else 'sample.glb')
+    sample = {
+        'WF-IMAGE': ('ASTDemoImage','sample.png','evidence'),
+        'WF-GLB': ('ASTDemoGLB','sample.glb','mesh'),
+        'WF-CHARACTER': ('ASTDemoRig','rig.glb','mesh'),
+        'WF-ANIMATION': ('ASTDemoRig','rig.glb','mesh'),
+        'WF-GAMEPLAY': ('ASTDemoSymbol','sample.cs','code'),
+    }
+    label,file,category=sample[name]
+    b=ROOT/'samples'/file
     expected=read(ROOT/'samples/manifest.json')[b.name]
     require(digest(b)==expected,'Built-in sample integrity failed')
     p=within(HOME/'inputs'/b.name,HOME/'inputs')
-    return label,p,b,expected,'evidence' if image else 'mesh'
+    return label,p,b,expected,category
+
+def sample_options(name,label):
+    return {'assets':[label],**({'query':'Awake'} if name=='WF-GAMEPLAY' else {})}
+
+def expected_sample_result(name, item):
+    expected=read(ROOT/'samples/expected-self-tests.json')[name]
+    result=read(within(HOME/item['dir']/'qa.json',HOME/'workspaces'))['result']
+    return all(k in result and result[k]==v for k,v in expected.items())
 
 def readiness(name):
     try:
@@ -33,11 +47,12 @@ def readiness(name):
         exact_binding(label,p,expected,category)
         rec=read(within(HOME/'config'/('test-'+name+'.json')))
         s,w=spec_of(find_job(rec['job']))
-        require(w['id']==name and s['agent']=='ASTCheck' and s['input']=={'assets':[label]},'Wrong self-test job')
+        require(w['id']==name and s['agent']=='ASTCheck' and s['input']==sample_options(name,label),'Wrong self-test job')
         proof=validate(rec['job'])
         manifest=read(within(proof['manifest'],find_job(rec['job'])))
         return (rec['signature']==key(signature(w)) and proof['verified']==1
-                and manifest['items'][label]['input_hash']==expected)
+                and manifest['items'][label]['input_hash']==expected
+                and expected_sample_result(name,manifest['items'][label]))
     except Exception:return False
 
 def self_test(name):
@@ -52,12 +67,13 @@ def self_test(name):
         if label not in assets():
             register_asset(label,p,'BuiltInV1',expected,category,'CC0-1.0 synthetic sample',internal=True)
         exact_binding(label,p,expected,category)
-    job=reserve(name,{'assets':[label]},'ASTCheck')
+    job=reserve(name,sample_options(name,label),'ASTCheck')
     result=execute(job)
     if result['state'] in ('DONE','REVIEW_REQUIRED'):
         evidence=validate(job)
         manifest=read(within(evidence['manifest'],find_job(job)))
         require(manifest['items'][label]['input_hash']==expected,'Wrong self-test input proof')
+        require(expected_sample_result(name,manifest['items'][label]),'Sample check output did not match the expected result')
         save(HOME/'config'/('test-'+name+'.json'),{'signature':key(signature(wf)),'job':job})
         result.update(verified=evidence['verified'],agent_ready=readiness(name),external_agent_authorized=False)
     return result
@@ -77,11 +93,15 @@ def dispatch(a):
     if cmd=='self-test':return self_test(a.workflow)
     if cmd in ('tool-status','tool-link'):
         from .tool_provisioning import ToolProvisioner
-        require(a.tool=='node','Only Node.js can be linked in this preview')
+        require(a.tool in ('node','rg'),'Only Node.js and Ripgrep can be linked in this preview')
         if cmd=='tool-status':return ToolProvisioner(HOME).status(a.tool)
         init_data()
         return ToolProvisioner(HOME).link(a.tool,a.source,confirmed=a.confirm_link)
     if cmd=='doctor':return doctor()
+    if cmd=='toolbox':
+        from .toolbox import Toolbox
+        from .tool_provisioning import ToolProvisioner
+        return Toolbox(ToolProvisioner(HOME)).summary()
     if cmd=='register':return register_asset(a.asset,a.source,a.checkpoint,a.sha256,a.category)
     if cmd=='status':return brief(spec_of(find_job(a.job))[0]) if a.job else status()
     if cmd=='search':return lookup(a.query or '')
@@ -142,7 +162,7 @@ def dispatch(a):
     raise Blocked('Lệnh không hợp lệ')
 def main():
     ap=argparse.ArgumentParser(description='AST • Công cụ sản xuất dùng chung')
-    ap.add_argument('command',choices='version init doctor self-test tool-status tool-link register status list-tools list-skills list-modules list-workflows list-assets search describe plan run enqueue drain cancel validate resume resource-status cache-status release index ui'.split())
+    ap.add_argument('command',choices='version init doctor self-test toolbox tool-status tool-link register status list-tools list-skills list-modules list-workflows list-assets search describe plan run enqueue drain cancel validate resume resource-status cache-status release index ui'.split())
     for arg in 'tool query job input skill module workflow asset source checkpoint sha256 category'.split():ap.add_argument('--'+arg)
     ap.add_argument('--agent',default='OTHER_AGENTS');ap.add_argument('--limit',type=int,choices=range(1,101),default=20)
     ap.add_argument('--offset',type=int,default=0);ap.add_argument('--create',action='store_true');ap.add_argument('--execute',action='store_true');ap.add_argument('--confirm-link',action='store_true')

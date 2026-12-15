@@ -1,12 +1,116 @@
 {
+  "WF-CHARACTER": {
+    "id": "WF-CHARACTER",
+    "skills": [
+      "ast-rig"
+    ],
+    "tools": [
+      "node",
+      "three",
+      "GLTFLoader"
+    ],
+    "status": "CHECK_LOCALLY"
+  },
+  "WF-ENVIRONMENT": {
+    "id": "WF-ENVIRONMENT",
+    "skills": [
+      "ast-variants"
+    ],
+    "tools": [
+      "blender",
+      "node",
+      "three"
+    ],
+    "status": "REFERENCE_ONLY"
+  },
+  "WF-ANIMATION": {
+    "id": "WF-ANIMATION",
+    "skills": [
+      "ast-clip"
+    ],
+    "tools": [
+      "node",
+      "three",
+      "GLTFLoader"
+    ],
+    "status": "CHECK_LOCALLY"
+  },
   "WF-IMAGE": {
     "id": "WF-IMAGE",
     "goal": "Inspect PNG/JPEG RGBA and alpha",
+    "status": "CHECK_LOCALLY",
+    "skills": [
+      "ast-pixels"
+    ],
+    "tools": [
+      "python",
+      "pillow",
+      "psutil"
+    ]
+  },
+  "WF-LOD": {
+    "id": "WF-LOD",
+    "skills": [
+      "ast-lod"
+    ],
+    "tools": [
+      "blender",
+      "node",
+      "three"
+    ],
+    "status": "REFERENCE_ONLY"
+  },
+  "WF-GAMEPLAY": {
+    "id": "WF-GAMEPLAY",
+    "skills": [
+      "ast-symbols"
+    ],
+    "tools": [
+      "rg"
+    ],
     "status": "CHECK_LOCALLY"
+  },
+  "WF-RECOVERY": {
+    "id": "WF-RECOVERY",
+    "skills": [
+      "ast-errors"
+    ],
+    "tools": [
+      "python"
+    ],
+    "status": "REFERENCE_ONLY"
+  },
+  "WF-DAO": {
+    "id": "WF-DAO",
+    "skills": [
+      "ast-routes"
+    ],
+    "tools": [
+      "python"
+    ],
+    "status": "REFERENCE_ONLY"
+  },
+  "WF-MESH": {
+    "id": "WF-MESH",
+    "skills": [
+      "ast-mesh"
+    ],
+    "tools": [
+      "blender"
+    ],
+    "status": "REFERENCE_ONLY"
   },
   "WF-GLB": {
     "id": "WF-GLB",
     "goal": "Inspect a GLB and verify its geometry with Three.js",
-    "status": "CHECK_LOCALLY"
+    "status": "CHECK_LOCALLY",
+    "skills": [
+      "ast-glb"
+    ],
+    "tools": [
+      "node",
+      "three",
+      "GLTFLoader"
+    ]
   }
 }

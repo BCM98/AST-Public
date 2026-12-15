@@ -1,8 +1,52 @@
 {
+  "ast-rig": {
+    "name": "ast-rig",
+    "status": "CHECK_LOCALLY",
+    "workflow": "WF-CHARACTER"
+  },
+  "ast-variants": {
+    "name": "ast-variants",
+    "status": "REFERENCE_ONLY",
+    "workflow": "WF-ENVIRONMENT"
+  },
+  "ast-clip": {
+    "name": "ast-clip",
+    "status": "CHECK_LOCALLY",
+    "workflow": "WF-ANIMATION"
+  },
   "ast-pixels": {
-    "name": "Inspect image RGBA pixels"
+    "name": "ast-pixels",
+    "status": "CHECK_LOCALLY",
+    "workflow": "WF-IMAGE"
+  },
+  "ast-lod": {
+    "name": "ast-lod",
+    "status": "REFERENCE_ONLY",
+    "workflow": "WF-LOD"
+  },
+  "ast-symbols": {
+    "name": "ast-symbols",
+    "status": "CHECK_LOCALLY",
+    "workflow": "WF-GAMEPLAY"
+  },
+  "ast-errors": {
+    "name": "ast-errors",
+    "status": "REFERENCE_ONLY",
+    "workflow": "WF-RECOVERY"
+  },
+  "ast-routes": {
+    "name": "ast-routes",
+    "status": "REFERENCE_ONLY",
+    "workflow": "WF-DAO"
+  },
+  "ast-mesh": {
+    "name": "ast-mesh",
+    "status": "REFERENCE_ONLY",
+    "workflow": "WF-MESH"
   },
   "ast-glb": {
-    "name": "Inspect local GLB geometry"
+    "name": "ast-glb",
+    "status": "CHECK_LOCALLY",
+    "workflow": "WF-GLB"
   }
 }

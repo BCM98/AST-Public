@@ -2,6 +2,9 @@
 from .base import *
 WORK={
 'WF-IMAGE':('04','Kiểm tra ảnh, pixel, độ trong suốt và nội dung trùng','pixels','python',['.png','.jpg','.jpeg']),
+'WF-CHARACTER':('01','Kiểm tra skin và chỉ số khớp trong GLB','rig','node',['.glb']),
+'WF-ANIMATION':('03','Kiểm tra clip GLB có dịch chuyển xương','clip','node',['.glb']),
+'WF-GAMEPLAY':('06','Tra cứu định danh C# trong tệp đã chọn','symbols','rg',['.cs']),
 'WF-GLB':('10','Kiểm tra cấu trúc GLB, số tam giác, vật liệu, UV và tài nguyên nhúng','glb','node',['.glb']),
 }
 def contracts():
@@ -27,7 +30,7 @@ def assets():
     return manifest
 def checked_source(path):
     path=within(path,HOME/'inputs')
-    require(path.is_file() and path.suffix.lower() in ('.glb','.jpg','.png','.jpeg'),'Unsupported source')
+    require(path.is_file() and path.suffix.lower() in ('.glb','.jpg','.png','.jpeg','.cs'),'Unsupported source')
     require(0<path.stat().st_size<=40*1024**2,'Source exceeds size limit')
     return path
 def register_asset(name,source_path,checkpoint,sha256,category,license='user-provided; not verified',*,internal=False):
@@ -56,13 +59,14 @@ def source(label):
     require(p.stat().st_size==a['bytes'] and digest(p)==a['sha256'],'Nguồn thay đổi sau checkpoint '+label)
     return p,a
 def parse(wf,options):
-    require(type(options)==dict and set(options)<=(dict(pixels={'assets','checkpoint'},glb={'assets','checkpoint'})[wf['module']]),'Tham số ngoài hợp đồng')
+    require(type(options)==dict and set(options)<=({'assets','checkpoint','query'} if wf['module']=='symbols' else {'assets','checkpoint'}),'Tham số ngoài hợp đồng')
     ids=options.get('assets')
     require(type(ids)==list and 1<=len(ids)<=32 and all(type(n)==str for n in ids) and len(set(ids))==len(ids),'Cần 1–32 mã nguồn riêng')
     for k,lo,hi in [('count',1,4),('seed',0,2147483647)]:
         v=options.get(k,lo);require(type(v)==int and lo<=v<=hi,'Sai '+k)
     if 'ratio' in options:require(type(options['ratio']) in (float,int) and .35<=options['ratio']<=.95,'Tỷ lệ LOD sai')
     if 'checkpoint' in options:token(options['checkpoint'])
+    if wf['module']=='symbols':require('query' in options,'Symbol search requires query')
     if 'query' in options:require(type(options['query'])==str and re.fullmatch(r'[A-Za-z_]\w{1,55}',options['query']),'Query chỉ gồm định danh')
     for n in ids:
         pin=assets().get(token(n));require(pin and pin['format'] in wf['input_schema']['extensions'],'Nguồn hoặc định dạng không phù hợp '+n)

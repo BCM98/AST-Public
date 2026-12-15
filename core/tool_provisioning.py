@@ -23,10 +23,13 @@ import tempfile
 import threading
 import time
 import urllib.request
+from urllib.parse import urlsplit
+from zipfile import BadZipFile, ZipFile
 
 
-TOOLS = {'node': ('Node.js', (22, 0, 0), r'(?m)^v(\d+\.\d+\.\d+)\s*$')}
-# Chỉ ship Node cho WF-GLB. Three.js là module offline kiểm hash riêng, không phải EXE.
+TOOLS = {'node': ('Node.js', (22, 0, 0), r'(?m)^v(\d+\.\d+\.\d+)\s*$'),
+         'rg': ('ripgrep', (15, 2, 0), r'(?m)^ripgrep (\d+\.\d+\.\d+)(?: |$)')}
+# Auto-download allowlist: Node for GLB and Ripgrep for fixed-input symbol inspection. Neither is bundled.
 # Không đọc URL/checksum từ form, input job hay config.
 PINS = {
     'node': {
@@ -37,6 +40,16 @@ PINS = {
         'signer_fingerprint': '5BE8A3F6C8A5C01D106C0AD820B1A390B168D356',
         'sha256': '833569f1bb586ea2e7547383f02b5f1fc3fb70fd9204399c40625603c3794588',
         'bytes': 99895112, 'max_bytes': 99895112,
+    },
+    'rg': {
+        'version': '15.2.0',
+        'url': 'https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-x86_64-pc-windows-msvc.zip',
+        'checksum_source': 'https://api.github.com/repos/BurntSushi/ripgrep/releases/tags/15.2.0',
+        'sha256': '71b2fef860abe467217a538ff31de02f5258807c0129f771846f87bd029aafc5',
+        'bytes': 1789611, 'max_bytes': 1789611,
+        'member': 'ripgrep-15.2.0-x86_64-pc-windows-msvc/rg.exe',
+        'member_sha256': '14231169855ec5205cf5a1b6f1db358ff4aed4247c86b69ce8aae647c77f6680',
+        'member_bytes': 4218880,
     },
 }
 OFFER_SECONDS = 300
@@ -54,6 +67,46 @@ class ProvisionError(Exception):
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         raise ProvisionError('DOWNLOAD_REDIRECT')
+
+
+def _github_asset(url):
+    p = urlsplit(url)
+    return p.scheme == 'https' and p.netloc == 'release-assets.githubusercontent.com' and p.path.startswith('/github-production-release-asset-') and not p.fragment
+
+
+class PinnedAssetRedirect(urllib.request.HTTPRedirectHandler):
+    def __init__(self, source):
+        self.source = source
+        self.used = False
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if self.used or req.full_url != self.source or not _github_asset(newurl):
+            raise ProvisionError('DOWNLOAD_REDIRECT')
+        self.used = True
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _prepare_payload(tool, pin, payload, assembled):
+    exe = assembled/(tool+'.exe')
+    if 'member' not in pin:
+        payload.rename(exe)
+        return exe
+    # Never extract the archive tree or trust member-supplied filesystem destinations.
+    with ZipFile(payload) as archive:
+        matches = [f for f in archive.infolist() if f.filename == pin['member']]
+        if len(matches) != 1:
+            raise ProvisionError('DOWNLOAD_ARCHIVE')
+        member = matches[0]
+        if (member.is_dir() or stat.S_ISLNK(member.external_attr >> 16) or member.flag_bits & 1
+            or member.file_size != pin['member_bytes']):
+            raise ProvisionError('DOWNLOAD_ARCHIVE')
+        with archive.open(member) as src:
+            data = src.read(pin['member_bytes']+1)
+        if len(data) != pin['member_bytes'] or not hmac.compare_digest(hashlib.sha256(data).hexdigest(), pin['member_sha256']):
+            raise ProvisionError('DOWNLOAD_SHA_MISMATCH')
+        with exe.open('xb') as out:
+            out.write(data)
+    return exe
 
 
 def file_hash(path):
@@ -161,7 +214,7 @@ class ToolProvisioner:
     def _discover(tool):
         # Không tự thực thi EXE/shell script trong CWD, workspace, Downloads hay PATH lạ.
         if os.name == 'nt':
-            return [Path(os.environ[name])/'nodejs'/'node.exe'
+            return [Path(os.environ[name])/('nodejs' if tool=='node' else 'ripgrep')/(tool+'.exe')
                     for name in ('ProgramFiles', 'ProgramW6432') if os.environ.get(name)]
         return [Path(root)/tool for root in ('/usr/bin', '/usr/local/bin', '/opt/homebrew/bin')]
 
@@ -224,6 +277,14 @@ class ToolProvisioner:
         mode = receipt.get('origin')
         if not (isinstance(path, str) and isinstance(version, str) and mode in ('vendor', 'manual')):
             raise ProvisionError('CONFIG_INVALID')
+        if mode == 'vendor':
+            pin = PINS.get(tool)
+            if not pin or not self._windows_x64() or version != pin['version']:
+                raise ProvisionError('VENDOR_RECEIPT_INVALID')
+            expected = _plain_path(self.home/'tools'/tool/pin['version']/(tool+'.exe'))
+            if (Path(path) != expected or receipt.get('vendor_sha256') != pin['sha256']
+                or receipt['sha256'] != pin.get('member_sha256',pin['sha256'])):
+                raise ProvisionError('VENDOR_RECEIPT_INVALID')
         found = self._probe(tool, path, exact=version, pin_sha=receipt['sha256'])
         return self._result(tool, 'READY', 'PROBE_OK', **found, origin=mode)
 
@@ -266,17 +327,20 @@ class ToolProvisioner:
             self._offers[tool] = (nonce, now+OFFER_SECONDS, pin['version'], pin['sha256'])
             return self._result(tool, 'CONSENT_REQUIRED', 'PINNED_VENDOR', nonce=nonce,
                 expires_in=OFFER_SECONDS, requires_consent=True, scope='per-user',
-                architecture='windows-x64', **{k: pin[k] for k in ('version','url','checksum_source','signer_fingerprint','sha256','bytes','max_bytes')})
+                architecture='windows-x64', **{k: pin[k] for k in ('version','url','checksum_source','signer_fingerprint','sha256','bytes','max_bytes') if k in pin})
 
     @staticmethod
     def _download(pin, dest):
         # Không dùng redirect, token, HTTP proxy/env config, URL hoặc checksum từ người dùng.
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect(),
+        redirect = PinnedAssetRedirect(pin['url']) if 'member' in pin else NoRedirect()
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), redirect,
                                              urllib.request.HTTPSHandler(context=ssl.create_default_context()))
         request = urllib.request.Request(pin['url'], headers={'User-Agent':'AST/OptionalTools','Accept-Encoding':'identity'})
         total, start, hashed = 0, time.monotonic(), hashlib.sha256()
         with opener.open(request, timeout=20) as src, dest.open('xb') as target:
-            if src.status != 200 or src.geturl() != pin['url'] or src.headers.get('Content-Encoding','identity') != 'identity':
+            final = src.geturl()
+            if (src.status != 200 or (final != pin['url'] and not ('member' in pin and _github_asset(final)))
+                or src.headers.get('Content-Encoding','identity') != 'identity'):
                 raise ProvisionError('DOWNLOAD_RESPONSE')
             length = src.headers.get('Content-Length')
             if length is not None and (not length.isdecimal() or int(length) > pin['max_bytes'] or (pin['bytes'] and int(length) != pin['bytes'])):
@@ -310,8 +374,7 @@ class ToolProvisioner:
                 raise ProvisionError('DOWNLOAD_SIZE')
             if not hmac.compare_digest(file_hash(payload), pin['sha256']):
                 raise ProvisionError('DOWNLOAD_SHA_MISMATCH')
-            exe = assembled/(tool+'.exe')
-            payload.rename(exe)
+            exe = _prepare_payload(tool, pin, payload, assembled)
             verified = self._probe(tool, exe, exact=pin['version'])
             relative = exe.relative_to(assembled)
             _plain_path(target)
@@ -348,7 +411,7 @@ class ToolProvisioner:
                 return self._install_enabled(tool, pin)
         except ProvisionError as error:
             return self._result(tool, 'FAILED', str(error))
-        except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+        except (OSError, ValueError, TypeError, subprocess.SubprocessError, BadZipFile):
             return self._result(tool, 'FAILED', 'DOWNLOAD_OR_INSTALL_FAILED')
 
     def link(self, tool, path, *, confirmed=False):

@@ -1,0 +1,39 @@
+{
+  "WF-IMAGE": {
+    "size": [
+      128,
+      128
+    ],
+    "rgba_sha256": "f3b13b442b1fd20ea9113184ff58faa475048b5942dc92bf60f7e117bccffe62"
+  },
+  "WF-GLB": {
+    "triangles": 16796,
+    "uvTriangles": 16796,
+    "degenerateUV": 0,
+    "textures": 1
+  },
+  "WF-CHARACTER": {
+    "triangles": 72,
+    "bones": [
+      "BaseJoint",
+      "HingeJoint",
+      "TipJoint"
+    ],
+    "rawSkinnedVertices": 144,
+    "rawMaxWeightDrift": 0
+  },
+  "WF-ANIMATION": {
+    "triangles": 72,
+    "moving": 1,
+    "rawSkinnedVertices": 144
+  },
+  "WF-GAMEPLAY": {
+    "query": "Awake",
+    "lines": [
+      5,
+      11
+    ],
+    "match_rows": 2,
+    "truncated": false
+  }
+}
