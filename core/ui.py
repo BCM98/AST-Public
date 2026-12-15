@@ -1,0 +1,172 @@
+"""Loopback-only AST Studio. Never runs a command from a request."""
+from base64 import b64decode
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import secrets
+import struct
+import threading
+
+from .base import HOME, ROOT, Blocked, read, save, within
+from .cli import doctor, init_data, self_test
+from .execute import assets, exact_binding, execute, find_job, reserve, validate, workflow, register_asset
+
+SAFE_LANGS = {"vi", "en", "zh-Hans"}
+LIMIT = 20_000_000
+ASSETS = {"": ("index.html", "text/html"), "style.css": ("style.css", "text/css"),
+          "app.js": ("app.js", "application/javascript")}
+job_lock = threading.Lock()
+
+
+def register_browser(payload):
+    require_fields(payload, {"workflow", "filename", "bytes"})
+    spec = workflow(payload["workflow"])
+    filename = payload["filename"]
+    if not isinstance(filename, str) or len(filename) > 120 or '/' in filename or chr(92) in filename or Path(filename).name != filename:
+        raise Blocked("ASSET_SCOPE")
+    ext = Path(filename).suffix.lower()
+    if ext not in spec["input_schema"]["extensions"] or not isinstance(payload["bytes"], str):
+        raise Blocked("ASSET_TYPE")
+    data = b64decode(payload["bytes"], validate=True)
+    if not 1 <= len(data) <= 12_000_000:
+        raise Blocked("ASSET_SIZE")
+    if ext == ".glb" and (len(data)<20 or struct.unpack_from("<4sII",data)!= (b"glTF",2,len(data))):
+        raise Blocked("ASSET_TYPE")
+    from hashlib import sha256
+    h = sha256(data).hexdigest()
+    label = "Upload"+h[:20]
+    p = within(HOME/"inputs"/(label+ext), HOME/"inputs")
+    if not p.exists():
+        with p.open("xb") as stream: stream.write(data)
+    category="mesh" if ext==".glb" else "evidence"
+    if label not in assets():
+        register_asset(label,p,"BrowserImport",h,category,internal=True)
+    exact_binding(label,p,h,category)
+    job=reserve(spec["id"], {"assets":[label]}, "ASTUI")
+    result=execute(job)
+    if result["state"] in ("DONE","REVIEW_REQUIRED"):
+        valid=validate(job)
+        manifest=read(within(valid["manifest"],find_job(job)))
+        if manifest["items"][label]["input_hash"]!=h:
+            raise Blocked("ASSET_BINDING")
+    return result
+
+
+def require_fields(payload, allowed):
+    if not isinstance(payload,dict) or set(payload)!=allowed:
+        raise Blocked("BAD_REQUEST")
+
+
+def main():
+    init_data()
+    try:
+        from .tool_provisioning import ToolProvisioner
+        tool = ToolProvisioner(HOME)
+    except ImportError:
+        tool = None
+
+    token=secrets.token_urlsafe(32)
+    prefix="/"+token+"/"
+    locale=within(HOME/"config"/"locale.json")
+    locales=read(ROOT/"registry/locales.json")
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self,*args): pass
+
+        def send(self,payload,mime="application/json",status=200,download=None):
+            self.send_response(status)
+            self.send_header("Content-Type", mime+"; charset=UTF-8")
+            self.send_header("Cache-Control","no-store")
+            self.send_header("Referrer-Policy","no-referrer")
+            self.send_header("X-Content-Type-Options","nosniff")
+            self.send_header("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+            if download:
+                self.send_header("Content-Disposition",'attachment; filename="'+download+'"')
+            self.send_header("Content-Length",str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def json(self,obj,status=200):
+            self.send(json.dumps(obj,ensure_ascii=False,default=str).encode(),status=status)
+
+        def allowed(self):
+            return self.headers.get("Host")==host and self.path.startswith(prefix)
+
+        def do_GET(self):
+            if not self.allowed():
+                return self.json({"error":"NOT_FOUND"},404)
+            key=self.path[len(prefix):]
+            if key in ASSETS:
+                path,mime=ASSETS[key]
+                return self.send((ROOT/"ui"/path).read_bytes(),mime)
+            if key=="guide":return self.send((ROOT/"docs"/"AI_AGENT_GUIDE.md").read_bytes(),"text/plain")
+            if key=="api/locale":
+                user=read(locale).get("locale") if locale.is_file() else "vi"
+                return self.json({"locale":user if user in SAFE_LANGS else "vi","labels":locales})
+            if key=="api/health":return self.json(doctor())
+            if key=="api/tools":
+                if tool is None:return self.json({"state":"UNSUPPORTED"})
+                state=tool.status("node")
+                state['auto_install_supported']=tool._windows_x64()
+                return self.json({k:state[k] for k in ("tool","state","reason","version","origin","auto_install_supported") if k in state})
+            if key.startswith("api/receipt/"):
+                try:
+                    job=key.rsplit("/",1)[1]
+                    proof=validate(job)
+                    target=within(Path(proof["manifest"]),find_job(job))
+                    return self.send(target.read_bytes(),"application/json",download=job+".json")
+                except Exception:
+                    pass
+            self.json({"error":"NOT_FOUND"},404)
+
+        def do_POST(self):
+            if not self.allowed() or self.headers.get("Origin")!="http://"+host:
+                return self.json({"error":"NOT_FOUND"},404)
+            if self.headers.get("Content-Type")!="application/json":
+                return self.json({"error":"BAD_REQUEST"},400)
+            try:
+                size=int(self.headers.get("Content-Length","0"))
+                if not 1<=size<=LIMIT:
+                    raise Blocked("SIZE_LIMIT")
+                payload=json.loads(self.rfile.read(size))
+                key=self.path[len(prefix):]
+                if key=="api/locale":
+                    require_fields(payload,{"locale"})
+                    lang=payload["locale"]
+                    if lang not in SAFE_LANGS:raise Blocked("LOCALE")
+                    save(locale,{"locale":lang});return self.json({"locale":lang})
+                if key=="api/tool-offer":
+                    require_fields(payload,{"tool"})
+                    if tool is None or payload["tool"]!="node":raise Blocked("UNSUPPORTED")
+                    return self.json(tool.offer("node"))
+                if key=="api/tool-decline":
+                    require_fields(payload,{"tool","nonce"})
+                    if tool is None or payload["tool"]!="node":raise Blocked("UNSUPPORTED")
+                    return self.json(tool.install("node",payload["nonce"],consent=False))
+                if not job_lock.acquire(blocking=False):
+                    return self.json({"error":"BUSY"},409)
+                try:
+                    if key=="api/tool-install":
+                        require_fields(payload,{"tool","nonce","consent"})
+                        if tool is None or payload["tool"]!="node" or payload["consent"] is not True:
+                            raise Blocked("CONSENT_REQUIRED")
+                        return self.json(tool.install("node",payload["nonce"],consent=True))
+                    if key=="api/self-test":
+                        require_fields(payload,{"workflow"})
+                        ans=self_test(payload["workflow"])
+                    elif key=="api/inspect":
+                        ans=register_browser(payload)
+                    else: return self.json({"error":"NOT_FOUND"},404)
+                    return self.json({k:ans[k] for k in ("state","job_id","success","total",
+                                       "cache_hits","verified","agent_ready") if k in ans})
+                finally:
+                    job_lock.release()
+            except (OSError,ValueError,RuntimeError,KeyError,Blocked,TypeError):
+                self.json({"error":"BLOCKED"},409)
+
+    server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
+    host="127.0.0.1:"+str(server.server_port)
+    print("http://"+host+prefix,flush=True)
+    try:server.serve_forever()
+    except KeyboardInterrupt:return 0
+    finally:server.server_close()

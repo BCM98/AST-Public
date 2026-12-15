@@ -1,0 +1,12 @@
+{
+  "WF-IMAGE": {
+    "id": "WF-IMAGE",
+    "goal": "Inspect PNG/JPEG RGBA and alpha",
+    "status": "CHECK_LOCALLY"
+  },
+  "WF-GLB": {
+    "id": "WF-GLB",
+    "goal": "Inspect a GLB and verify its geometry with Three.js",
+    "status": "CHECK_LOCALLY"
+  }
+}

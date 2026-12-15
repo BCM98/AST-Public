@@ -1,0 +1,16 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AST Public</title><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<header><div><h1 data-t="app.title">AST Public</h1><p data-t="app.scope"></p></div><label><span data-t="language.label"></span><select id="locale"><option value="vi">Tiếng Việt</option><option value="en">English</option><option value="zh-Hans">简体中文</option></select></label></header>
+<section aria-labelledby="work"><h2 id="work" data-t="nav.workflows"></h2>
+<label><span data-t="workflow.choose"></span><select id="workflow"><option value="WF-IMAGE" data-t="workflow.image"></option><option value="WF-GLB" data-t="workflow.glb"></option></select></label>
+<p id="scope"></p><label><span data-t="asset.choose"></span><input id="input" type="file" accept=".png,.jpg,.jpeg"></label>
+<p class="buttons"><button id="inspect" data-t="job.useAsset"></button><button id="sample" data-t="job.useDemo"></button></p>
+<p id="status" aria-live="polite"></p><p id="ready" role="status"></p><p id="jobid"></p>
+<a id="receipt" hidden data-t="job.downloadReceipt" download></a>
+</section>
+<section aria-labelledby="tools"><h2 id="tools" data-t="nav.tools"></h2>
+<p id="tool-status" aria-live="polite"></p><button id="offer" hidden data-t="dep.reviewOffer"></button>
+<dialog id="consent"><h3 data-t="dep.consentTitle"></h3><p id="offerinfo"></p><p id="offerurl"></p><button id="decline" data-t="dep.notNow" autofocus></button><button id="approve" data-t="dep.approve"></button></dialog>
+</section>
+<footer><a href="guide" data-t="nav.help"></a></footer>
+<script src="app.js" defer></script></main></body></html>

@@ -1,0 +1,11 @@
+{
+  "python": {
+    "description": "Python 3.12 with Pillow and psutil"
+  },
+  "node": {
+    "description": "Node 22 or higher for GLB inspection"
+  },
+  "three": {
+    "description": "Three.js r187, pinned library files"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "license": "CC0-1.0",
+  "origin": "AST contributors; original procedural synthetic test fixtures",
+  "upstream_assets_archive_sha256": "805ac07522723f3e730d56f8e0a4560f9404fa8e5cc3f9966217f5052c66ad4b",
+  "files": {
+    "sample.png": "images/AST-Public-Image-01.png",
+    "sample.glb": "AST-Public-Celadon-Baseline.glb"
+  },
+  "contains_game_data": false
+}

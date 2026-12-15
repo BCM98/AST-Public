@@ -1,0 +1,6 @@
+AST · AI Shared Toolkit, source preview
+Copyright 2026 AST contributors.
+Owner-authorized AST source and public adaptations use Apache-2.0.
+Some modules derive from AST 1.0.0 and were adapted for this preview:
+workspace boundaries, dependencies, two public workflows, UI and validation.
+Separate notices apply to vendor and sample files.

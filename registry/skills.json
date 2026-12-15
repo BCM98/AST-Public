@@ -1,0 +1,8 @@
+{
+  "ast-pixels": {
+    "name": "Inspect image RGBA pixels"
+  },
+  "ast-glb": {
+    "name": "Inspect local GLB geometry"
+  }
+}

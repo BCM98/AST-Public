@@ -1,0 +1,64 @@
+{
+  "schema_version": "1.0",
+  "kind": "AST_RUN_EVIDENCE_TEMPLATE",
+  "utc_started": null,
+  "tool": {
+    "product": "AST",
+    "version": null,
+    "package_sha256": null,
+    "entrypoint_kind": null,
+    "os": null,
+    "locale": "vi"
+  },
+  "capability": {
+    "workflow_id": null,
+    "workflow_visible": "NOT_RUN",
+    "dependencies_checked": "NOT_RUN",
+    "runtime_ready": "NOT_RUN",
+    "agents_tested": []
+  },
+  "job": {
+    "request": null,
+    "profile_label": null,
+    "settings": {},
+    "source_assets": [],
+    "artifacts": []
+  },
+  "runs": {
+    "initial": {
+      "job_id": null,
+      "state": "NOT_RUN",
+      "seconds": null,
+      "metrics": {},
+      "cache_hits": null,
+      "validated_asset_count": null,
+      "manifest": null,
+      "manifest_sha256": null,
+      "validation": "NOT_RUN",
+      "evidence": []
+    },
+    "repeat": {
+      "job_id": null,
+      "state": "NOT_RUN",
+      "seconds": null,
+      "cache_hits": null,
+      "validated_asset_count": null,
+      "manifest": null,
+      "manifest_sha256": null,
+      "validation": "NOT_RUN",
+      "inputs_equal": null,
+      "outputs_equal": null,
+      "evidence": []
+    }
+  },
+  "checks": {
+    "source_unchanged": "NOT_RUN",
+    "license": "NOT_RUN",
+    "glb_reopen": "NOT_RUN",
+    "visual": "NOT_RUN",
+    "target_engine": "NOT_RUN",
+    "native_target": "NOT_RUN"
+  },
+  "limitations": [],
+  "next_action": null
+}
