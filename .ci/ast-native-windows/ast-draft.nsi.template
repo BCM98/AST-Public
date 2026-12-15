@@ -1,0 +1,57 @@
+
+Unicode True
+Target amd64-unicode
+RequestExecutionLevel user
+!include "MUI2.nsh"
+!include "WinVer.nsh"
+!include "x64.nsh"
+!include "LogicLib.nsh"
+Name "AST 1.1 Source Preview (Windows draft)"
+OutFile "@OUT@"
+InstallDir "$LOCALAPPDATA\AST-Preview-1.1"
+SetCompressor /SOLID zlib
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_LICENSE "@MEDIA@/app/LICENSE"
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "Vietnamese"
+!insertmacro MUI_LANGUAGE "English"
+!insertmacro MUI_LANGUAGE "SimpChinese"
+LangString Incompatible ${LANG_VIETNAMESE} "Bản thử chỉ dành cho Windows 10/11 trên CPU x64."
+LangString Incompatible ${LANG_ENGLISH} "This draft requires native Windows 10/11 x64."
+LangString Incompatible ${LANG_SIMPCHINESE} "此草稿需要原生 64 位 Windows 10/11。"
+LangString Exists ${LANG_VIETNAMESE} "Thư mục đã tồn tại. Bản cài không ghi đè. Hãy dùng bản đang có hoặc gỡ bản AST Preview trước."
+LangString Exists ${LANG_ENGLISH} "The destination already exists. This draft does not overwrite it. Use your existing copy or uninstall AST Preview first."
+LangString Exists ${LANG_SIMPCHINESE} "目标目录已存在。此草稿不会覆盖它。请使用现有副本，或先卸载 AST 预览版。"
+Function .onInit
+  SetShellVarContext current
+  !insertmacro MUI_LANGDLL_DISPLAY
+  ${IfNot} ${AtLeastWin10}
+  ${OrIfNot} ${IsNativeAMD64}
+    MessageBox MB_ICONSTOP "$(Incompatible)"
+    Abort
+  ${EndIf}
+  IfFileExists "$INSTDIR\*.*" 0 +3
+    MessageBox MB_ICONSTOP "$(Exists)"
+    Abort
+FunctionEnd
+Section "AST Preview" Deliver
+  SetShellVarContext current
+  SetOverwrite off
+  SetOutPath "$INSTDIR"
+  File /r "@MEDIA@/*"
+  WriteUninstaller "$INSTDIR\Uninstall.exe"
+  CreateShortCut "$SMPROGRAMS\AST 1.1 Preview.lnk" "$INSTDIR\AST-Preview.cmd" "ui"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ASTPreview11" "DisplayName" "AST 1.1 Preview"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ASTPreview11" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+SectionEnd
+Section "Uninstall"
+  SetShellVarContext current
+  Delete "$SMPROGRAMS\AST 1.1 Preview.lnk"
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ASTPreview11"
+  !include "@CLEAN@"
+  Delete "$INSTDIR\Uninstall.exe"
+  RMDir "$INSTDIR"
+SectionEnd

@@ -1,0 +1,42 @@
+name: AST signed-off candidate Windows smoke (no release)
+
+on:
+  push:
+    branches:
+      - qa/ast-windows-native
+
+permissions:
+  contents: read
+
+jobs:
+  ast-native:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    if: github.repository == 'BCM98/AST-Public' && github.ref == 'refs/heads/qa/ast-windows-native'
+    steps:
+      - name: Fetch this audited QA source revision
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_SHA -cnotmatch '^[a-f0-9]{40}$') { throw 'Untrusted revision' }
+          git init --quiet .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git -c core.autocrlf=false fetch --quiet --no-tags --depth=1 https://github.com/BCM98/AST-Public.git $env:GITHUB_SHA
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((git rev-parse HEAD) -cne $env:GITHUB_SHA) { throw 'Revision mismatch' }
+      - name: Rebuild sealed installer inside this runner; no upload
+        shell: pwsh
+        run: ./.ci/ast-native-windows/bootstrap-wsl.ps1 -RecipeRoot ./.ci/ast-native-windows
+      - name: Native non-elevated Windows installer, runtime and uninstaller
+        shell: pwsh
+        run: |
+          ./.ci/ast-native-windows/hosted-controller.ps1 -Setup $env:AST_INSTALLER_PATH -ExpectedHash '2015f29bf4adac391339e4f1abbbbea6f37cdb6a765c0d50e16f93e392e0bd1f' -Worker ./.ci/ast-native-windows/standard-user-worker.ps1
+      - name: Remove the local draft
+        if: always()
+        shell: pwsh
+        run: |
+          if ($env:AST_INSTALLER_PATH -and (Test-Path -LiteralPath $env:AST_INSTALLER_PATH -PathType Leaf)) {
+            Remove-Item -LiteralPath $env:AST_INSTALLER_PATH -Force
+          }
