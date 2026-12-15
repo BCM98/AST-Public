@@ -1,17 +1,118 @@
 param(
   [Parameter(Mandatory=$true)][string]$Setup,
   [Parameter(Mandatory=$true)][string]$NodeBinary,
-  [Parameter(Mandatory=$true)][string]$Out
+  [Parameter(Mandatory=$true)][string]$Out,
+  [Parameter(Mandatory=$true)][string]$ExpectedUserSid
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 function Assert([bool]$Pass, [string]$Reason) { if (-not $Pass) { throw $Reason } }
-$me = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$me = [Security.Principal.WindowsPrincipal]::new($identity)
 Assert (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) 'Installer test must not have administrator rights'
-$env:AST_HOME = Join-Path $env:USERPROFILE 'AST-Workspace'
+Assert ($identity.User.Value -eq $ExpectedUserSid -and $ExpectedUserSid -match '^S-1-5-21-(?:[0-9]+-){3}[0-9]+$') 'Worker identity does not match the minted isolated account'
+# ProfileList is queried only for the SID of the executing test token. Never probe inherited home paths.
+$profileBase = $null
+$profileRecord = $null
+$usersBase = $null
+$loadedUserHive = $null
+try {
+  $profileBase = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine,[Microsoft.Win32.RegistryView]::Registry64)
+  $profileRecord = $profileBase.OpenSubKey(('Software\Microsoft\Windows NT\CurrentVersion\ProfileList\'+$identity.User.Value),$false)
+  Assert ($null -ne $profileRecord) 'Isolated account profile is not registered after LoadUserProfile'
+  $rawProfile = [string]$profileRecord.GetValue('ProfileImagePath','',[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+  $usersBase = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::Users,[Microsoft.Win32.RegistryView]::Registry64)
+  $loadedUserHive = $usersBase.OpenSubKey($identity.User.Value,$false)
+  Assert ($null -ne $loadedUserHive) 'The executing test SID does not have a loaded user hive'
+} finally {
+  if ($null -ne $loadedUserHive) { $loadedUserHive.Dispose() }
+  if ($null -ne $usersBase) { $usersBase.Dispose() }
+  if ($null -ne $profileRecord) { $profileRecord.Dispose() }
+  if ($null -ne $profileBase) { $profileBase.Dispose() }
+}
+# Only the operating system's own drive is allowed as an expansion in ProfileImagePath.
+$osDrive = [IO.Path]::GetPathRoot([Environment]::SystemDirectory).TrimEnd('\')
+if ($rawProfile -match '^%SystemDrive%\\') {
+  $rawProfile = $osDrive + $rawProfile.Substring('%SystemDrive%'.Length)
+}
+Assert ($rawProfile -match '^[A-Za-z]:\\[^%]+$') 'Isolated profile path is not an absolute local path'
+$actualUserProfile = [IO.Path]::GetFullPath($rawProfile).TrimEnd('\')
+$script:ownProfilePrefix = $actualUserProfile + '\'
+# Directly validate the profile directory and ancestors before inspecting descendant known folders.
+$info = Get-Item -LiteralPath $actualUserProfile -Force -ErrorAction Stop
+Assert ($info.PSIsContainer -and ($info.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) 'Isolated user profile is not a plain hydrated directory'
+$parent = $info.Parent
+while ($null -ne $parent) {
+  Assert (($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) 'Isolated profile ancestry contains a reparse directory'
+  $parent = $parent.Parent
+}
+$inheritedUserProfileMatched = ($env:USERPROFILE -ieq $actualUserProfile)
+$inheritedLocal = $env:LOCALAPPDATA
+$inheritedRoaming = $env:APPDATA
+# Only process-local values are reset. Shell paths are queried without Create and verified against this SID's profile.
+$env:USERPROFILE = $actualUserProfile
+$env:HOME = $actualUserProfile
+$env:HOMEDRIVE = [IO.Path]::GetPathRoot($actualUserProfile).TrimEnd('\')
+$env:HOMEPATH = $actualUserProfile.Substring($env:HOMEDRIVE.Length)
+$env:LOCALAPPDATA = Join-Path $actualUserProfile 'AppData\Local'
+$env:APPDATA = Join-Path $actualUserProfile 'AppData\Roaming'
+function Read-OwnKnownFolder([Environment+SpecialFolder]$Folder) {
+  try {
+    $candidate = [Environment]::GetFolderPath($Folder,[Environment+SpecialFolderOption]::DoNotVerify)
+    if ([string]::IsNullOrWhiteSpace($candidate)) { return '' }
+    return $candidate
+  } catch { return '' }
+}
+function Get-OwnFullPath([string]$Path) {
+  try {
+    if ([string]::IsNullOrWhiteSpace($Path) -or $Path -notmatch '^[A-Za-z]:\\') { return '' }
+    $normalized = [IO.Path]::GetFullPath($Path)
+    if (-not $normalized.StartsWith($script:ownProfilePrefix,[StringComparison]::OrdinalIgnoreCase)) { return '' }
+    return $normalized
+  } catch { return '' }
+}
+function Test-OwnPlainAncestorChain([string]$Path) {
+  $cursor = Get-OwnFullPath $Path
+  if (-not $cursor) { return $false }
+  while ($cursor.StartsWith($script:ownProfilePrefix,[StringComparison]::OrdinalIgnoreCase)) {
+    try {
+      $item = Get-Item -LiteralPath $cursor -Force -ErrorAction Stop
+      if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { return $false }
+    } catch [System.Management.Automation.ItemNotFoundException] {
+      # A fresh leaf need not exist. Still check its own existing ancestors.
+    } catch { return $false }
+    $cursor = [IO.Path]::GetDirectoryName($cursor)
+  }
+  return ($cursor -ieq $actualUserProfile)
+}
+$local = Get-OwnFullPath (Read-OwnKnownFolder ([Environment+SpecialFolder]::LocalApplicationData))
+$roaming = Get-OwnFullPath (Read-OwnKnownFolder ([Environment+SpecialFolder]::ApplicationData))
+$profileFlags = [ordered]@{
+  isolated_token_sid_verified=$true; profile_hive_loaded=$true; profile_directory_hydrated=$true
+  inherited_profile_matched=$inheritedUserProfileMatched
+  inherited_local_appdata_matched=($local -and $inheritedLocal -ieq $local)
+  inherited_roaming_appdata_matched=($roaming -and $inheritedRoaming -ieq $roaming)
+  local_appdata_under_verified_profile=[bool]$local
+  roaming_appdata_under_verified_profile=[bool]$roaming
+  environment_set_to_verified_profile=$false
+}
+$profileEvidence=Join-Path $Out 'profile-binding.json'
+$profileFlags | ConvertTo-Json | Set-Content -LiteralPath $profileEvidence -Encoding UTF8
+Assert ($local -and $roaming) 'Known folders did not resolve inside the minted account profile'
+Assert ((Test-OwnPlainAncestorChain $local) -and (Test-OwnPlainAncestorChain $roaming)) 'Known folders are not plain paths in the minted account profile'
+$env:LOCALAPPDATA = $local
+$env:APPDATA = $roaming
+$env:AST_HOME = Join-Path $actualUserProfile 'AST-Workspace'
 Remove-Item Env:AST_THREE_ROOT -ErrorAction SilentlyContinue
-$setupRoot = Join-Path $env:LOCALAPPDATA 'AST-Preview-1.1'
-Assert ($setupRoot.StartsWith($env:USERPROFILE + '\',[StringComparison]::OrdinalIgnoreCase)) 'Worker user profile was not loaded'
+$temp = Join-Path $local 'Temp'
+Assert (Test-OwnPlainAncestorChain $temp) 'Per-user temp does not belong to the isolated account'
+if (-not (Test-Path -LiteralPath $temp -PathType Container)) { New-Item -ItemType Directory -Path $temp | Out-Null }
+$env:TEMP = $temp
+$env:TMP = $temp
+$profileFlags.environment_set_to_verified_profile=$true
+$profileFlags | ConvertTo-Json | Set-Content -LiteralPath $profileEvidence -Encoding UTF8
+$setupRoot = Join-Path $local 'AST-Preview-1.1'
+Assert ((Test-OwnPlainAncestorChain $setupRoot) -and (Test-OwnPlainAncestorChain $env:AST_HOME)) 'Install or data path escaped the verified account'
 Assert (-not (Test-Path -LiteralPath $setupRoot)) 'Test account must be fresh'
 Assert (-not (Test-Path -LiteralPath $env:AST_HOME)) 'Test runtime data must be fresh'
 $beforeMachine = [Environment]::GetEnvironmentVariable('Path','Machine')
@@ -38,46 +139,52 @@ function Read-AstUninstallView([Microsoft.Win32.RegistryView]$View) {
   }
 }
 function Get-AstShortcutState {
-  $userProfilePrefix = [IO.Path]::GetFullPath($env:USERPROFILE).TrimEnd('\')+'\'
-  $shellPrograms = [Environment]::GetFolderPath([Environment+SpecialFolder]::Programs,[Environment+SpecialFolderOption]::DoNotVerify)
-  $shellMenu = [Environment]::GetFolderPath([Environment+SpecialFolder]::StartMenu,[Environment+SpecialFolderOption]::DoNotVerify)
+  $shellPrograms = Read-OwnKnownFolder ([Environment+SpecialFolder]::Programs)
+  $shellMenu = Read-OwnKnownFolder ([Environment+SpecialFolder]::StartMenu)
   $candidates = [ordered]@{ shell_programs = $shellPrograms
-    shell_startmenu_programs = $(if ($shellMenu) { Join-Path $shellMenu 'Programs' } else { '' })
+    shell_startmenu_programs = $(if (Get-OwnFullPath $shellMenu) { Join-Path $shellMenu 'Programs' } else { '' })
     appdata_default = (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs') }
   $results = [ordered]@{}
   $anyPresent = $false
   $anyVerified = $false
+  $anyDiagnosticUnknown = $false
   foreach ($id in $candidates.Keys) {
-    $dir = $candidates[$id]
-    if ([string]::IsNullOrWhiteSpace($dir) -or $dir -notmatch '^[A-Za-z]:\\') {
-      $results[$id] = @{recognized_user_folder=$false; folder_exists=$false; present=$false; expected_target=$false}
+    $full = Get-OwnFullPath $candidates[$id]
+    if (-not $full) {
+      $results[$id] = @{recognized_user_folder=$false; probe='SKIPPED_OUTSIDE_OR_EMPTY'; folder_exists=$false; present=$false; expected_target=$false}
       continue
     }
-    $full = [IO.Path]::GetFullPath($dir)
-    if (-not $full.StartsWith($userProfilePrefix,[StringComparison]::OrdinalIgnoreCase)) {
-      $results[$id] = @{recognized_user_folder=$false; folder_exists=$false; present=$false; expected_target=$false}
+    if (-not (Test-OwnPlainAncestorChain $full)) {
+      $anyDiagnosticUnknown = $true
+      $results[$id] = @{recognized_user_folder=$true; probe='BLOCKED_PATH_OR_ACCESS'; folder_exists=$false; present=$false; expected_target=$false}
       continue
     }
-    $candidate = Join-Path $full 'AST 1.1 Preview.lnk'
-    $isPresent = Test-Path -LiteralPath $candidate -PathType Leaf
+    $folderExists = $false
+    $isPresent = $false
     $isVerified = $false
-    if ($isPresent) {
-      # Only open the already-existing .lnk for readback; never save or repair it.
-      try {
-        $item = Get-Item -LiteralPath $candidate
-        if ((($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0)) {
+    $probe = 'CHECKED'
+    try {
+      $candidate = Join-Path $full 'AST 1.1 Preview.lnk'
+      $folderExists = Test-Path -LiteralPath $full -PathType Container -ErrorAction Stop
+      if ($folderExists) { $isPresent = Test-Path -LiteralPath $candidate -PathType Leaf -ErrorAction Stop }
+      if ($isPresent) {
+        $item = Get-Item -LiteralPath $candidate -Force -ErrorAction Stop
+        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) {
           $shell = New-Object -ComObject WScript.Shell
           $link = $shell.CreateShortcut($candidate)
           $isVerified = ($link.TargetPath -ieq $launcherExpected -and $link.Arguments -ceq 'ui')
         }
-      } catch { $isVerified = $false }
+      }
+    } catch {
+      $probe = 'UNKNOWN_ACCESS_OR_SHELL'
+      $anyDiagnosticUnknown = $true
     }
-    $results[$id] = @{recognized_user_folder=$true; folder_exists=(Test-Path -LiteralPath $full -PathType Container);
+    $results[$id] = @{recognized_user_folder=$true; probe=$probe; folder_exists=$folderExists;
                      present=$isPresent; expected_target=$isVerified}
     $anyPresent = $anyPresent -or $isPresent
     $anyVerified = $anyVerified -or $isVerified
   }
-  return @{ present=$anyPresent; expected_target=$anyVerified; locations=$results }
+  return @{ present=$anyPresent; expected_target=$anyVerified; diagnostic_unknown=$anyDiagnosticUnknown; locations=$results }
 }
 function Get-AstInstallIntegration {
   return @{ hkcu_64=(Read-AstUninstallView ([Microsoft.Win32.RegistryView]::Registry64));
@@ -211,12 +318,12 @@ for ($i=0; $i -lt 30 -and (Test-Path -LiteralPath $setupRoot); $i++) {
 $uninstallIntegration = Get-AstInstallIntegration
 $installFilesRemoved = -not (Test-Path -LiteralPath $setupRoot)
 $uninstallIntegrationPassed = ($uninstallIntegration.hkcu_64.read -and $uninstallIntegration.hkcu_32.read -and
-  -not ($uninstallIntegration.hkcu_64.present -or $uninstallIntegration.hkcu_32.present -or $uninstallIntegration.shortcut.present))
+  -not ($uninstallIntegration.hkcu_64.present -or $uninstallIntegration.hkcu_32.present -or $uninstallIntegration.shortcut.present -or $uninstallIntegration.shortcut.diagnostic_unknown))
 Assert (((Get-FileHash -LiteralPath $marker -Algorithm SHA256).Hash -ceq $markSha) -and
         ((Get-FileHash -LiteralPath $proofManifest -Algorithm SHA256).Hash -ceq $proofSha)) 'Uninstaller damaged retained user data'
 Assert (([Environment]::GetEnvironmentVariable('Path','Machine') -ceq $beforeMachine) -and
         ([Environment]::GetEnvironmentVariable('Path','User') -ceq $beforeUser)) 'Lifecycle changed PATH'
-@{ native_os = [Environment]::OSVersion.Version.ToString(); standard_user = $true; installed_manifest_matched = $matched;
+@{ native_os = [Environment]::OSVersion.Version.ToString(); standard_user = $true; verified_profile = $profileFlags; installed_manifest_matched = $matched;
    png = 'PASS'; glb = 'PASS'; selected_input_hashes = $sampleHash; locales = @('vi','en','zh-Hans');
    locale_persisted = $true; no_tool_files_downloaded_or_bundled = $true; paths_unchanged = $true;
    uninstalled = ($installFilesRemoved -and $uninstallIntegrationPassed); user_data_retained = $true;

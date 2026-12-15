@@ -37,9 +37,15 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Could not grant isolated user evidence write access.' }
   $winps=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
   $args='-NoLogo -NoProfile -NonInteractive -File "'+$workerFile+'" -Setup "'+$exe+'" -NodeBinary "'+$node+'" -Out "'+$data+'"'
+  $args += ' -ExpectedUserSid "'+$account.SID.Value+'"'
   $job=Start-Process -FilePath $winps -Credential $credential -LoadUserProfile -WorkingDirectory $base -ArgumentList $args -PassThru -RedirectStandardOutput (Join-Path $base 'worker.out') -RedirectStandardError (Join-Path $base 'worker.err')
   if (-not $job.WaitForExit(360000)) { $job.Kill(); throw 'Standard-user lifecycle timed out.' }
   $ev=Join-Path $data 'evidence.json'
+  $profileBinding=Join-Path $data 'profile-binding.json'
+  if (Test-Path -LiteralPath $profileBinding) {
+    $safeFlags=Get-Content -LiteralPath $profileBinding -Raw | ConvertFrom-Json
+    Write-Host ($safeFlags | ConvertTo-Json -Depth 4 -Compress)
+  }
   $integration=Join-Path $data 'install-integration.json'
   if (Test-Path -LiteralPath $integration) {
     $flags=Get-Content -LiteralPath $integration -Raw | ConvertFrom-Json
