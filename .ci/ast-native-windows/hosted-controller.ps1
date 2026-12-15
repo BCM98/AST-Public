@@ -41,6 +41,11 @@ try {
   $job=Start-Process -FilePath $winps -Credential $credential -LoadUserProfile -WorkingDirectory $base -ArgumentList $args -PassThru -RedirectStandardOutput (Join-Path $base 'worker.out') -RedirectStandardError (Join-Path $base 'worker.err')
   if (-not $job.WaitForExit(360000)) { $job.Kill(); throw 'Standard-user lifecycle timed out.' }
   $ev=Join-Path $data 'evidence.json'
+  $profileBootstrap=Join-Path $data 'profile-bootstrap.json'
+  if (Test-Path -LiteralPath $profileBootstrap) {
+    $safeFlags=Get-Content -LiteralPath $profileBootstrap -Raw | ConvertFrom-Json
+    Write-Host ($safeFlags | ConvertTo-Json -Depth 4 -Compress)
+  }
   $profileBinding=Join-Path $data 'profile-binding.json'
   if (Test-Path -LiteralPath $profileBinding) {
     $safeFlags=Get-Content -LiteralPath $profileBinding -Raw | ConvertFrom-Json

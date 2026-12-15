@@ -2,7 +2,8 @@ param(
   [Parameter(Mandatory=$true)][string]$Setup,
   [Parameter(Mandatory=$true)][string]$NodeBinary,
   [Parameter(Mandatory=$true)][string]$Out,
-  [Parameter(Mandatory=$true)][string]$ExpectedUserSid
+  [Parameter(Mandatory=$true)][string]$ExpectedUserSid,
+  [switch]$HydratedChild
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -85,32 +86,51 @@ function Test-OwnPlainAncestorChain([string]$Path) {
   }
   return ($cursor -ieq $actualUserProfile)
 }
+# An alternate-credential PowerShell process can arrive with the runner's environment.
+# Hydrate the exact SID-derived conventional folders, then launch a clean process with the
+# same non-admin token. No Shell KnownFolder call is made in the outer process.
+$standardLocal = Join-Path $actualUserProfile 'AppData\Local'
+$standardRoaming = Join-Path $actualUserProfile 'AppData\Roaming'
+$standardTemp = Join-Path $standardLocal 'Temp'
+Assert ((Test-OwnPlainAncestorChain $standardLocal) -and (Test-OwnPlainAncestorChain $standardRoaming) -and (Test-OwnPlainAncestorChain $standardTemp)) 'Standard profile paths are not plain paths owned by the minted account'
+Assert ((Test-Path -LiteralPath $standardLocal -PathType Container) -and (Test-Path -LiteralPath $standardRoaming -PathType Container)) 'Minted user profile AppData is not hydrated'
+if (-not (Test-Path -LiteralPath $standardTemp -PathType Container)) { New-Item -ItemType Directory -Path $standardTemp | Out-Null }
+$env:USERPROFILE = $actualUserProfile
+$env:HOME = $actualUserProfile
+$env:LOCALAPPDATA = $standardLocal
+$env:APPDATA = $standardRoaming
+$env:AST_HOME = Join-Path $actualUserProfile 'AST-Workspace'
+$env:TEMP = $standardTemp
+$env:TMP = $standardTemp
+Remove-Item Env:AST_THREE_ROOT -ErrorAction SilentlyContinue
+if (-not $HydratedChild) {
+  @{
+    isolated_token_sid_verified=$true; profile_hive_loaded=$true; profile_directory_hydrated=$true
+    inherited_profile_matched=$inheritedUserProfileMatched; inherited_local_appdata_matched=($inheritedLocal -ieq $standardLocal)
+    inherited_roaming_appdata_matched=($inheritedRoaming -ieq $standardRoaming)
+    fresh_process_requested=$true; set_temp_within_verified_profile=$true
+  } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Out 'profile-bootstrap.json') -Encoding UTF8
+  $winps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  & $winps -NoLogo -NoProfile -NonInteractive -File $PSCommandPath -Setup $Setup -NodeBinary $NodeBinary -Out $Out -ExpectedUserSid $ExpectedUserSid -HydratedChild
+  exit $LASTEXITCODE
+}
+Assert ($inheritedUserProfileMatched -and $inheritedLocal -ieq $standardLocal -and $inheritedRoaming -ieq $standardRoaming) 'Hydrated child did not inherit the isolated process environment'
 $local = Get-OwnFullPath (Read-OwnKnownFolder ([Environment+SpecialFolder]::LocalApplicationData))
 $roaming = Get-OwnFullPath (Read-OwnKnownFolder ([Environment+SpecialFolder]::ApplicationData))
+$programs = Get-OwnFullPath (Read-OwnKnownFolder ([Environment+SpecialFolder]::Programs))
 $profileFlags = [ordered]@{
   isolated_token_sid_verified=$true; profile_hive_loaded=$true; profile_directory_hydrated=$true
-  inherited_profile_matched=$inheritedUserProfileMatched
-  inherited_local_appdata_matched=($local -and $inheritedLocal -ieq $local)
-  inherited_roaming_appdata_matched=($roaming -and $inheritedRoaming -ieq $roaming)
-  local_appdata_under_verified_profile=[bool]$local
-  roaming_appdata_under_verified_profile=[bool]$roaming
-  environment_set_to_verified_profile=$false
+  fresh_process_verified=$true; inherited_profile_matched=$inheritedUserProfileMatched
+  inherited_local_appdata_matched=($inheritedLocal -ieq $standardLocal)
+  inherited_roaming_appdata_matched=($inheritedRoaming -ieq $standardRoaming)
+  local_appdata_under_verified_profile=[bool]$local; roaming_appdata_under_verified_profile=[bool]$roaming
+  programs_under_verified_profile=[bool]$programs; environment_set_to_verified_profile=$true
 }
-$profileEvidence=Join-Path $Out 'profile-binding.json'
-$profileFlags | ConvertTo-Json | Set-Content -LiteralPath $profileEvidence -Encoding UTF8
-Assert ($local -and $roaming) 'Known folders did not resolve inside the minted account profile'
-Assert ((Test-OwnPlainAncestorChain $local) -and (Test-OwnPlainAncestorChain $roaming)) 'Known folders are not plain paths in the minted account profile'
-$env:LOCALAPPDATA = $local
-$env:APPDATA = $roaming
-$env:AST_HOME = Join-Path $actualUserProfile 'AST-Workspace'
-Remove-Item Env:AST_THREE_ROOT -ErrorAction SilentlyContinue
-$temp = Join-Path $local 'Temp'
-Assert (Test-OwnPlainAncestorChain $temp) 'Per-user temp does not belong to the isolated account'
-if (-not (Test-Path -LiteralPath $temp -PathType Container)) { New-Item -ItemType Directory -Path $temp | Out-Null }
-$env:TEMP = $temp
-$env:TMP = $temp
-$profileFlags.environment_set_to_verified_profile=$true
-$profileFlags | ConvertTo-Json | Set-Content -LiteralPath $profileEvidence -Encoding UTF8
+$profileFlags | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Out 'profile-binding.json') -Encoding UTF8
+# Guard default NSIS destination and shell shortcut target before execution; never allow outside-account writes.
+Assert ($local -and $roaming -and $programs) 'Fresh hydrated child still cannot resolve all per-user Shell KnownFolders safely'
+Assert ($local -ieq $standardLocal -and $roaming -ieq $standardRoaming) 'Shell AppData differs from locally hydrated isolated profile'
+Assert ((Test-OwnPlainAncestorChain $local) -and (Test-OwnPlainAncestorChain $roaming) -and (Test-OwnPlainAncestorChain $programs)) 'Known folders are not plain paths in the minted account profile'
 $setupRoot = Join-Path $local 'AST-Preview-1.1'
 Assert ((Test-OwnPlainAncestorChain $setupRoot) -and (Test-OwnPlainAncestorChain $env:AST_HOME)) 'Install or data path escaped the verified account'
 Assert (-not (Test-Path -LiteralPath $setupRoot)) 'Test account must be fresh'
