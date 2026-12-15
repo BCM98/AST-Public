@@ -1,0 +1,12 @@
+AST 1.2 Windows x64 Draft. Private evaluation only.
+Built and statically inspected on Linux Cloud. Unsigned. Native install, launch,
+uninstall, Authenticode, GPU, and real Node download installation were NOT RUN.
+Node and Ripgrep are not included and are never downloaded by Setup. AST can offer either after
+the running app receives explicit human consent. The installation target is
+per-user. The AST_HOME data folder is outside Setup's scope and is preserved.
+See app/LICENSE and app/THIRD_PARTY_NOTICES.md for source licensing, runtime/LICENSE.txt
+for Python and the .dist-info license files in vendorpy for Pillow and psutil.
+The source-only package's Python and wheel exclusion does not apply to this
+separate private installer draft. Start via the Start menu shortcut, or run
+AST-Preview.cmd doctor and then AST-Preview.cmd ui. Open the loopback URL
+printed by the console only on the same device. Do not bypass Windows warnings.
