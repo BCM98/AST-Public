@@ -1,0 +1,38 @@
+name: AST 1.2 macOS native smoke (no publishing)
+on:
+  push:
+    branches: [qa/ast-macos-120p2]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: >-
+      github.repository == 'BCM98/AST-Public' &&
+      github.event.repository.private == false &&
+      github.ref == 'refs/heads/qa/ast-macos-120p2' &&
+      startsWith(github.event.head_commit.message, 'QA: AST macOS native 1.2 preview.2')
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - host: macos-15
+            arch: arm64
+          - host: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.host }}
+    steps:
+      - name: Fetch only the public recipe and pinned release source
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+          base=116602931e6e0e04e11085ebcb608da0a4b39e9a
+          git init -q .
+          git -c core.autocrlf=false fetch -q --no-tags --depth=1 https://github.com/BCM98/AST-Public.git "$GITHUB_SHA" "$base"
+          git -c core.autocrlf=false checkout -q --detach "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse "$base^{tree}")" = 8e0f28af41682d37f576591e4269d2464e1cb953
+      - name: Check pinned dependencies, compile, unpack, run app and exit
+        shell: bash
+        run: python3 -B -u .ci/ast-macos/smoke.py "${{ matrix.arch }}"
