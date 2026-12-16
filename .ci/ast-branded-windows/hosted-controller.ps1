@@ -20,7 +20,7 @@ if ($VendorMode -cne 'none' -or $env:GITHUB_REPOSITORY -cne 'BCM98/AST-Public' -
 }
 $event = Get-Content -LiteralPath $env:GITHUB_EVENT_PATH -Raw | ConvertFrom-Json
 if ($event.after -cne $env:GITHUB_SHA -or $event.ref -cne $env:GITHUB_REF -or
-    ([string]$event.head_commit.message).TrimEnd([char[]]@([char]13,[char]10)) -cne 'QA: AST branded Windows lifecycle A/B') {
+    ([string]$event.head_commit.message).TrimEnd([char[]]@([char]13,[char]10)) -cne 'QA: AST branded Windows lifecycle A/B (pinned icons)') {
   throw 'Missing exact branded QA trigger.'
 }
 if ((Get-AuthenticodeSignature -LiteralPath $Setup).Status -ne 'NotSigned') {

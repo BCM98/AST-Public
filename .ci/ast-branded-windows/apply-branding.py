@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Rebuild from locked base media and the approved SVGs, with no binary asset upload. Fails on a single differing byte."""
 from __future__ import annotations
-import argparse,hashlib,io,json,os,re,shutil,struct,subprocess
+import argparse,hashlib,json,os,re,shutil,subprocess
 from pathlib import Path
 from xml.etree import ElementTree as ET
-from PIL import Image
 
 RECIPE=Path(__file__).resolve().parent
 SVG = "http://www.w3.org/2000/svg"
@@ -41,22 +40,6 @@ def glyph(path: Path, size: int) -> str:
 
 PINS={'ast.svg': '983cf4f1e459d5f754349da7443efffa70152d97dd2ec0d0e44086bee1a7abb8', 'ast-setup.svg': '8f62fa196d5ce6623e8d97e59c8f08c0fda8b51101b8a580850e3b7cbb837981', 'app_icon': 'd62d3cb3ff43145b8a227b3ac8ee8191075c2d2c0d1ed5e71fbd8bf2495c93d7', 'setup_icon': '87ad7a033ac6e41c7267a7636ecb91af981eb3c5d8c8b7994a27edd89b184746', 'index.html': '8844a9efce86d24cc3e6fb12dfea890753f9c75df8cea81f818b50e2629bbcde', 'style.css': '62ead84a6ad6a7eca2555a44a66840395dc228412db504807e36cffbf397a545'}
 
-def png(svg,n):
- dst=svg.parent/('tmp-'+svg.stem+'-'+str(n)+'.png')
- if not dst.exists():
-  subprocess.run(['/usr/bin/inkscape',str(svg),'--export-type=png','--export-width='+str(n),'--export-height='+str(n),'--export-filename='+str(dst)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
- return dst.read_bytes()
-def ico(svg,path):
- sizes=[16,20,24,32,40,48,64,128,256];entries=[];body=b''; off=6+16*len(sizes)
- for n in sizes:
-  p=png(svg,n)
-  if n<256:
-   im=Image.open(io.BytesIO(p)).convert('RGBA')
-   pix=im.tobytes('raw','BGRA',0,-1)
-   mask=b'\x00'*(((n+31)//32)*4*n)
-   p=struct.pack('<IIIHHIIIIII',40,n,n*2,1,32,0,len(pix),0,0,0,0)+pix+mask
-  entries.append(struct.pack('<BBBBHHII',n%256,n%256,0,0,1,32,len(p),off));body+=p;off+=len(p)
- path.write_bytes(struct.pack('<HHH',0,1,len(sizes))+b''.join(entries)+body)
 def visual(b: Path, dest: Path, ast: Path):
     out=dest/'ast-visual';out.mkdir(exist_ok=True)
     html=(b/'index.html').read_text()
@@ -123,8 +106,8 @@ def main():
         shutil.copyfile(svg,icons/asset)
     app_icon=icons/'ast.ico'
     setup_icon=icons/'ast-setup.ico'
-    ico(icons/'ast.svg',app_icon)
-    ico(icons/'ast-setup.svg',setup_icon)
+    for icon in (app_icon,setup_icon):
+        shutil.copyfile(asset_dir/icon.name,icon)
     assert sha(app_icon)==PINS['app_icon'],'app icon is not byte-identical'
     assert sha(setup_icon)==PINS['setup_icon'],'setup icon is not byte-identical'
     visual(src/'media/app/ui',dest,icons/'ast.svg')

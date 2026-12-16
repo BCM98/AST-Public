@@ -14,7 +14,7 @@ jobs:
       github.repository == 'BCM98/AST-Public' &&
       github.event_name == 'push' &&
       github.ref == 'refs/heads/qa/ast-branded-windows' &&
-      startsWith(github.event.head_commit.message, 'QA: AST branded Windows lifecycle A/B')
+      startsWith(github.event.head_commit.message, 'QA: AST branded Windows lifecycle A/B (pinned icons)')
     strategy:
       fail-fast: false
       matrix:
@@ -30,7 +30,7 @@ jobs:
           if ($env:GITHUB_SHA -cnotmatch '^[a-f0-9]{40}$') { throw 'Untrusted revision' }
           $event = Get-Content -LiteralPath $env:GITHUB_EVENT_PATH -Raw | ConvertFrom-Json
           if ($event.after -cne $env:GITHUB_SHA -or $event.ref -cne 'refs/heads/qa/ast-branded-windows' -or
-              ([string]$event.head_commit.message).TrimEnd([char[]]@([char]13,[char]10)) -cne 'QA: AST branded Windows lifecycle A/B') {
+              ([string]$event.head_commit.message).TrimEnd([char[]]@([char]13,[char]10)) -cne 'QA: AST branded Windows lifecycle A/B (pinned icons)') {
             throw 'Trigger does not match exact reviewed one-shot QA marker.'
           }
           git init --quiet .
@@ -51,7 +51,7 @@ jobs:
             $null = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath,[ref]$tokens,[ref]$parseErrors)
             if ($parseErrors.Count) { throw ('Windows PowerShell parser rejected ' + $file) }
           }
-      - name: Rebuild exact branded EXE from public source and pinned vectors inside runner
+      - name: Rebuild exact branded EXE from public source and exact approved icons inside runner
         shell: pwsh
         run: ./.ci/ast-branded-windows/bootstrap-wsl.ps1 -RecipeRoot ./.ci/ast-branded-windows
       - name: Native Windows install, logo, loopback UI, samples, locales, update lock and uninstall

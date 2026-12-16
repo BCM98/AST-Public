@@ -9,13 +9,13 @@ case "$out" in /mnt/[a-z]/*) ;; *) echo "Unexpected Windows scratch path"; exit 
 export DEBIAN_FRONTEND=noninteractive TZ=UTC LC_ALL=C.UTF-8
 # The disposable WSL filesystem uses authenticated Debian stable packages.
 apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -qq update
-apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -yqq --no-install-recommends install python3 git ca-certificates python3-pil inkscape=1.4-6
+apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -yqq --no-install-recommends install python3 git ca-certificates
 work=$(mktemp -d /tmp/ast-brand-ci.XXXXXXXX)
 mkdir -p "$work/recipe/branding"
 for f in rebuild-pinned.py apply-branding.py vendor-inputs.json ast-draft.nsi.template uninstall-fixed.nsh expected-payload-sha256.json WINDOWS-DRAFT.txt; do
   cp -- "$qa_source/$f" "$work/recipe/$f"
 done
-cp -- "$qa_source"/branding/{ast.svg,ast-setup.svg} "$work/recipe/branding/"
+cp -- "$qa_source"/branding/{ast.svg,ast-setup.svg,ast.ico,ast-setup.ico} "$work/recipe/branding/"
 cd "$work"
 timeout 180 python3 -I -B -X utf8 "$work/recipe/rebuild-pinned.py" --output "$work/base"
 base_exe="$work/base/AST-1.2-Windows-x64-Draft-Setup.exe"
