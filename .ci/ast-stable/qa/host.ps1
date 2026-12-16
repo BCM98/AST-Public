@@ -41,10 +41,29 @@ try {
   # Private Authenticode key stays in the runner's disposable CurrentUser store;
   # manifest signing key exists only in this process's memory. No real release keys.
   Write-Host 'QA_STAGE PASS controller.bootstrap-input'
-  Invoke-BoundedCert -Prefix controller -Action Create -Fixtures $fixtureRoot -Logs $root -Seconds 40
-  $publicOnly=[Security.Cryptography.X509Certificates.X509Certificate2]::new((Join-Path $fixtureRoot 'qa-only.cer'))
-  $thumbprint=$publicOnly.Thumbprint
-  Assert (-not $publicOnly.HasPrivateKey) 'Test conveyance must be public only'
+  # Use the original proven pwsh7 in-process certificate mint; no trust is
+  # provisioned here. Trust, signing and worker operations remain bounded.
+  $minted=$null
+  try {
+    Write-Host 'QA_STAGE START controller.certificate.before-mint'
+    $minted=New-SelfSignedCertificate -Subject 'CN=AST Synthetic Upgrade QA' -Type CodeSigningCert -KeyAlgorithm RSA -KeyLength 3072 -HashAlgorithm SHA256 -CertStoreLocation 'Cert:\CurrentUser\My' -NotAfter (Get-Date).AddHours(8)
+    Write-Host 'QA_STAGE PASS controller.certificate.after-mint'
+    $publicOnly=[Security.Cryptography.X509Certificates.X509Certificate2]::new($minted.RawData)
+    $thumbprint=$publicOnly.Thumbprint
+    Assert ($minted.HasPrivateKey -and -not $publicOnly.HasPrivateKey) 'Test conveyance must be public only'
+    [IO.File]::WriteAllBytes((Join-Path $fixtureRoot 'qa-only.cer'),$publicOnly.RawData)
+    Write-Host 'QA_STAGE PASS controller.certificate.wrote-der'
+  } catch {
+    $category=[string]$_.CategoryInfo.Category
+    if ($category -cnotin @('PermissionDenied','SecurityError','ResourceUnavailable','InvalidOperation','InvalidArgument','ObjectNotFound','NotImplemented')) {
+      $category='Other'
+    }
+    $hresult='0x{0:X8}' -f ([int]$_.Exception.HResult)
+    Write-Host ('QA_STAGE FAILED controller.certificate.mint category='+$category+' hresult='+$hresult)
+    throw 'Controller certificate mint did not complete'
+  } finally {
+    if ($minted) { $minted.Dispose() }
+  }
   $pin=Hex ([Security.Cryptography.SHA256]::HashData($publicOnly.RawData))
   $manifestKey=[Security.Cryptography.RSA]::Create(3072)
   $modulus=Hex ($manifestKey.ExportParameters($false).Modulus)
