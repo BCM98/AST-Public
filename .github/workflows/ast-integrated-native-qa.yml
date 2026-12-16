@@ -1,0 +1,85 @@
+name: AST integrated public-source exact installer QA
+'on':
+  push:
+    branches:
+    - qa/ast-integrated-native
+permissions:
+  contents: read
+jobs:
+  win:
+    name: Windows x64 (${{ matrix.attempt }})
+    if: 'github.repository == ''BCM98/AST-Public'' && github.event.repository.id == 1498232762 && github.event.repository.private == false && github.ref == ''refs/heads/qa/ast-integrated-native'' && github.event_name == ''push'' && github.run_attempt == ''1'' && startsWith(github.event.head_commit.message, ''QA: exact AST integrated public native 2489c613'')'
+    runs-on: windows-2022
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        attempt:
+        - A
+        - B
+    steps:
+    - name: Verify exact QA push and check out harness
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $event = Get-Content -LiteralPath $env:GITHUB_EVENT_PATH -Raw | ConvertFrom-Json
+        if ($env:GITHUB_SHA -cnotmatch '^[a-f0-9]{40}$' -or $event.after -cne $env:GITHUB_SHA -or
+          $event.ref -cne 'refs/heads/qa/ast-integrated-native' -or
+          ([string]$event.head_commit.message).TrimEnd([char[]]@([char]13,[char]10)) -cne 'QA: exact AST integrated public native 2489c613') { throw 'Unexpected test trigger.' }
+        git init --quiet .
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        git -c core.autocrlf=false fetch --quiet --no-tags --depth=1 https://github.com/BCM98/AST-Public.git $env:GITHUB_SHA
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        git -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD
+        if ($LASTEXITCODE -or (git rev-parse HEAD) -cne $env:GITHUB_SHA) { throw 'QA checkout mismatch.' }
+    - name: Rebuild pinned public AST and verify exact setup SHA
+      shell: pwsh
+      run: ./.ci/ast-integrated-native/bootstrap-wsl.ps1 -RecipeRoot ./.ci/ast-integrated-native
+    - name: Native install, launch, workflows and uninstall as standard user
+      shell: pwsh
+      run: ./.ci/ast-integrated-native/hosted-controller.ps1 -Setup $env:AST_INSTALLER_PATH -ExpectedHash '41d1d31c106ee31ac546c0f46fc197945c97bde3af9a66ea412f6af4557a1b33' -Worker ./.ci/ast-integrated-native/standard-user-worker.ps1 -VendorMode none
+  mac:
+    name: macOS ${{ matrix.arch }} (${{ matrix.attempt }})
+    if: 'github.repository == ''BCM98/AST-Public'' && github.event.repository.id == 1498232762 && github.event.repository.private == false && github.ref == ''refs/heads/qa/ast-integrated-native'' && github.event_name == ''push'' && github.run_attempt == ''1'' && startsWith(github.event.head_commit.message, ''QA: exact AST integrated public native 2489c613'')'
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - arch: arm64
+          host: macos-15
+          attempt: A
+        - arch: arm64
+          host: macos-15
+          attempt: B
+        - arch: x86_64
+          host: macos-15-intel
+          attempt: A
+        - arch: x86_64
+          host: macos-15-intel
+          attempt: B
+    steps:
+    - name: Verify exact QA push and check out pinned AST public source
+      shell: bash
+      run: |
+        set -euo pipefail
+        [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+        python3 -B - "$GITHUB_EVENT_PATH" "$GITHUB_SHA" <<'PYVERIFY'
+        import json,sys
+        from pathlib import Path
+        x=json.loads(Path(sys.argv[1]).read_text())
+        if x['after']!=sys.argv[2] or x['ref']!='refs/heads/qa/ast-integrated-native' or x['head_commit']['message'].rstrip('\r\n')!='QA: exact AST integrated public native 2489c613':
+            raise SystemExit("Unexpected test trigger")
+        PYVERIFY
+        git init -q .
+        git -c core.autocrlf=false fetch -q --no-tags --depth=1 https://github.com/BCM98/AST-Public.git "$GITHUB_SHA" 2489c613cb99a301d9af2c935c3bd024bde66cf9 c0a467aae6d2b3f2047e5bdaa9a800824dfa9d24
+        git -c core.autocrlf=false checkout -q --detach "$GITHUB_SHA"
+        test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+        test "$(git rev-parse '2489c613cb99a301d9af2c935c3bd024bde66cf9^{tree}')" = da83a2c8d1f6a4072516b2c542665474c089d6d1
+        git -c core.autocrlf=false worktree add --quiet --detach "$RUNNER_TEMP/ast-source" 2489c613cb99a301d9af2c935c3bd024bde66cf9
+    - name: Verify exact archive SHA and run native AST bundle smoke
+      shell: bash
+      run: python3 -B -u .ci/ast-integrated-native/macos_smoke.py "$RUNNER_TEMP/ast-source" "$AST_QA_ARCH"
+      env:
+        AST_QA_ARCH: ${{ matrix.arch }}
