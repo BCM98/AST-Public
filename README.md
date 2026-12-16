@@ -10,6 +10,14 @@ AST chia công việc theo vai trò, đầu vào, công cụ và tiêu chí ki�
 
 [Giới thiệu đầy đủ](docs/INTRODUCTION.vi.md) · [POM cho tác nhân AI](docs/AI_AGENT_GUIDE.md) · [Luồng và skill sản xuất](docs/WORKFLOW_SKILLS.md)
 
+## Tải AST
+
+| Phiên bản | Tệp tải |
+| --- | --- |
+| 1.2.0-preview.2 | [Tải ZIP mã nguồn](https://codeload.github.com/BCM98/AST-Public/zip/116602931e6e0e04e11085ebcb608da0a4b39e9a) |
+
+Đây là mã nguồn, không phải bộ cài. Chưa có bộ cài Windows/macOS phát hành công khai ở repo này.
+
 ## AST có gì?
 
 **Chia luồng → chạy công cụ → kiểm và lưu → tiếp tục hoặc chuyển người duyệt.** Mỗi luồng có chủ việc, điều kiện chạy, đầu ra và điểm dừng. Nếu thiếu công cụ hoặc gặp lỗi ngoài hướng dẫn, đánh dấu bị chặn và giữ bằng chứng, không tự gọi đi gọi lại mô hình.
