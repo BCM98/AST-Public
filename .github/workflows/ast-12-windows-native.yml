@@ -1,0 +1,65 @@
+name: AST 1.2 native Windows updater and vendor consent QA (no release)
+
+on:
+  push:
+    branches:
+      - qa/ast-12-updates
+
+permissions:
+  contents: read
+
+jobs:
+  ast-native:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    if: >-
+      github.repository == 'BCM98/AST-Public' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/qa/ast-12-updates' &&
+      (startsWith(github.event.head_commit.message, 'QA: AST 1.2 updates consent rg') ||
+       startsWith(github.event.head_commit.message, 'QA: AST 1.2 updates consent all'))
+    steps:
+      - name: Fetch this audited QA source revision
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_SHA -cnotmatch '^[a-f0-9]{40}$') { throw 'Untrusted revision' }
+          git init --quiet .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git -c core.autocrlf=false fetch --quiet --no-tags --depth=1 https://github.com/BCM98/AST-Public.git $env:GITHUB_SHA
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((git rev-parse HEAD) -cne $env:GITHUB_SHA) { throw 'Revision mismatch' }
+      - name: Validate explicit vendor QA trigger and PowerShell 5.1 syntax
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $event = Get-Content -LiteralPath $env:GITHUB_EVENT_PATH -Raw | ConvertFrom-Json
+          $mode = switch -CaseSensitive (([string]$event.head_commit.message).TrimEnd([char[]]@([char]13,[char]10))) {
+            'QA: AST 1.2 updates consent rg' { 'rg' }
+            'QA: AST 1.2 updates consent all' { 'all' }
+            default { throw 'Missing exact one-shot vendor test authorization marker.' }
+          }
+          if ($event.after -cne $env:GITHUB_SHA -or $event.ref -cne 'refs/heads/qa/ast-12-updates') { throw 'Vendor test event did not match this QA revision.' }
+          foreach ($file in @('bootstrap-wsl.ps1','hosted-controller.ps1','standard-user-worker.ps1')) {
+            $scriptPath = Join-Path (Join-Path (Get-Location) '.ci/ast-native-windows') $file
+            $tokens = $parseErrors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath,[ref]$tokens,[ref]$parseErrors)
+            if ($parseErrors.Count) { throw ('Windows PowerShell parser rejected ' + $file) }
+          }
+          "AST_QA_VENDOR_MODE=$mode" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Rebuild sealed installer inside this runner; no upload
+        shell: pwsh
+        run: ./.ci/ast-native-windows/bootstrap-wsl.ps1 -RecipeRoot ./.ci/ast-native-windows
+      - name: Native standard-user consent, exact vendor pin, workflows, uninstall
+        shell: pwsh
+        run: |
+          ./.ci/ast-native-windows/hosted-controller.ps1 -Setup $env:AST_INSTALLER_PATH -ExpectedHash '9872c3a568f6801ee098bf32162e0fb6446a32c68b7ae2f777b15d2d023503ba' -Worker ./.ci/ast-native-windows/standard-user-worker.ps1 -VendorMode $env:AST_QA_VENDOR_MODE
+      - name: Remove the local draft
+        if: always()
+        shell: pwsh
+        run: |
+          if ($env:AST_INSTALLER_PATH -and (Test-Path -LiteralPath $env:AST_INSTALLER_PATH -PathType Leaf)) {
+            Remove-Item -LiteralPath $env:AST_INSTALLER_PATH -Force
+          }
