@@ -1,0 +1,71 @@
+Unicode True
+Target amd64-unicode
+RequestExecutionLevel user
+CRCCheck force
+SetCompressor /SOLID zlib
+!include "MUI2.nsh"
+!include "x64.nsh"
+!include "WinVer.nsh"
+!include "FileFunc.nsh"
+!include "LogicLib.nsh"
+
+!define AST_VERSION "@VERSION@"
+Name "AST ${AST_VERSION}"
+OutFile "@OUT@"
+VIProductVersion "${AST_VERSION}.0"
+VIAddVersionKey /LANG=1033 "ProductName" "AST"
+VIAddVersionKey /LANG=1033 "ProductVersion" "${AST_VERSION}"
+VIAddVersionKey /LANG=1033 "FileDescription" "AST-AUTO-1"
+VIAddVersionKey /LANG=1033 "FileVersion" "${AST_VERSION}"
+VIAddVersionKey /LANG=1033 "LegalCopyright" "AST contributors"
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_LICENSE "@MEDIA@/payload/app/LICENSE"
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_LANGUAGE "English"
+!insertmacro MUI_LANGUAGE "Vietnamese"
+!insertmacro MUI_LANGUAGE "SimpChinese"
+
+Var InstallMode
+Function .onInit
+  SetShellVarContext current
+  ${IfNot} ${AtLeastWin10}
+  ${OrIfNot} ${IsNativeAMD64}
+    SetErrorLevel 2
+    Quit
+  ${EndIf}
+  ${GetParameters} $0
+  StrCpy $InstallMode "manual"
+  ${If} $0 == "/S /AST-UPDATE-1"
+    IfSilent 0 unsupported
+    StrCpy $InstallMode "upgrade"
+  ${ElseIf} $0 == "/S"
+    IfSilent 0 unsupported
+  ${ElseIf} $0 != ""
+    Goto unsupported
+  ${EndIf}
+  Return
+  unsupported:
+    SetErrorLevel 2
+    Quit
+FunctionEnd
+
+Section "Versioned AST"
+  InitPluginsDir
+  SetOutPath "$PLUGINSDIR"
+  File /r "@MEDIA@/*"
+  ${If} $InstallMode == "manual"
+    SetOutPath "$LOCALAPPDATA"
+    CreateShortCut "$PLUGINSDIR\AST.lnk" "$LOCALAPPDATA\AST-Release\versions\${AST_VERSION}\runtime\python.exe" '-I -B -X utf8 "$LOCALAPPDATA\AST-Release\versions\${AST_VERSION}\release_dispatch.py" ui'
+    IfErrors failed
+  ${EndIf}
+  ClearErrors
+  ExecWait '"$PLUGINSDIR\payload\runtime\python.exe" -I -B -X utf8 "$PLUGINSDIR\install_release.py" "${AST_VERSION}" "@INVENTORY_SHA@" "$InstallMode" "$EXEPATH" "$PLUGINSDIR\AST.lnk"' $0
+  IfErrors failed
+  StrCmp $0 "0" done failed
+  failed:
+    SetErrorLevel 2
+    Abort
+  done:
+    SetErrorLevel 0
+SectionEnd

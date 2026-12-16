@@ -1,0 +1,42 @@
+name: AST signed upgrade fixture (Windows hosted only)
+
+on:
+  push:
+    branches: [qa/ast-stable-signed]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-signed-fixture:
+    if: >-
+      github.repository == 'BCM98/AST-Public' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/qa/ast-stable-signed' &&
+      startsWith(github.event.head_commit.message, 'QA: AST stable signed auto upgrade')
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Load exact reviewed fixture harness
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:GITHUB_SHA -cnotmatch '^[a-f0-9]{40}$') { throw 'Invalid SHA' }
+          git init --quiet .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git -c core.autocrlf=false fetch --quiet --no-tags --depth=1 https://github.com/BCM98/AST-Public.git $env:GITHUB_SHA
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((git rev-parse HEAD) -cne $env:GITHUB_SHA) { throw 'Revision mismatch' }
+      - name: Validate PowerShell and run isolated native signing fixture
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=Join-Path (Get-Location) '.ci/ast-stable'
+          foreach ($f in @('host.ps1','standard-user.ps1')) {
+            $tokens=$errs=$null
+            $null=[System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Join-Path $root 'qa') $f),[ref]$tokens,[ref]$errs)
+            if ($errs.Count) { throw ('Fixture parser rejected '+$f) }
+          }
+          & (Join-Path $root 'qa/host.ps1') -RecipeRoot $root
