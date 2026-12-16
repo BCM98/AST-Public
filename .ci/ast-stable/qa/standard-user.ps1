@@ -153,29 +153,32 @@ $fixturesRoot=(Resolve-Path -LiteralPath $Fixtures).Path
 $certPath=Join-Path $fixturesRoot 'qa-only.cer'
 $cert=[Security.Cryptography.X509Certificates.X509Certificate2]::new($certPath)
 Assert (-not $cert.HasPrivateKey -and $cert.Subject -eq 'CN=AST Synthetic Upgrade QA') 'Unexpected signer fixture'
-$stores=@()
+$trustAttempted=@()
+. (Join-Path $PSScriptRoot 'bounded-cert.ps1')
 $process=$null
 $step='setup-trust'
 try {
-  foreach ($storeName in @('Root','TrustedPublisher')) {
-    $store=[Security.Cryptography.X509Certificates.X509Store]::new($storeName,'CurrentUser')
-    $store.Open([Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
-    $store.Add($cert)
-    $stores+= $store
+  foreach ($action in @('TrustRoot','TrustPublisher')) {
+    $trustAttempted+= $action
+    Invoke-BoundedCert -Prefix worker -Action $action -Fixtures $fixturesRoot -Logs $Out -Thumbprint $cert.Thumbprint -Seconds 25
   }
   $n=Join-Path $fixturesRoot 'AST-1.3.0-Windows-x64-Setup.exe'
   $next=Join-Path $fixturesRoot 'AST-1.3.1-Windows-x64-Setup.exe'
-  $getSignature='Microsoft.PowerShell.Security\Get-AuthenticodeSignature'
-  foreach ($exe in @($n,$next)) {
-    $sig=& $getSignature -LiteralPath $exe
-    Assert ($sig.Status -eq 'Valid' -and $sig.SignatureType -eq 'Authenticode' -and
-           $sig.SignerCertificate.Thumbprint -ceq $cert.Thumbprint) 'Executable not independently authenticated; refusing test installation'
+  foreach ($version in @('1.3.0','1.3.1')) {
+    Invoke-BoundedCert -Prefix worker -Action Verify -Fixtures $fixturesRoot -Logs $Out -Thumbprint $cert.Thumbprint -Version $version -Seconds 40
   }
   $step='manual-bootstrap'
   $deploy = Join-Path $local 'AST-Release'
   $link=Join-Path $programs 'AST Studio.lnk'
   Assert (-not (Test-Path -LiteralPath $deploy) -and -not (Test-Path -LiteralPath $link)) 'Fixture test profile is not fresh'
-  $setup = Start-Process -FilePath $n -ArgumentList '/S' -PassThru -Wait -WorkingDirectory $env:TEMP
+  Write-Host 'QA_STAGE START worker.manual-bootstrap'
+  $setup = Start-Process -FilePath $n -ArgumentList '/S' -PassThru -WorkingDirectory $env:TEMP
+  if (-not $setup.WaitForExit(80000)) {
+    Write-Host 'QA_STAGE TIMEOUT worker.manual-bootstrap'
+    if (-not $setup.HasExited) { $setup.Kill() }
+    throw 'Verified signed bootstrap did not finish in 80 seconds'
+  }
+  Write-Host ('QA_STAGE '+$(if ($setup.ExitCode -eq 0) {'PASS'} else {'FAILED'})+' worker.manual-bootstrap')
   Assert ($setup.ExitCode -eq 0 -and (Test-Path -LiteralPath $link -PathType Leaf)) 'Signed bootstrap did not create known shortcut'
   $setup.Dispose()
   $pointer=Join-Path $deploy 'active.json'
@@ -293,5 +296,10 @@ try {
   exit 1
 } finally {
   if ($process -and -not $process.HasExited) { $process.Kill() }
-  foreach ($store in $stores) { $store.Remove($cert); $store.Close() }
+  foreach ($action in $trustAttempted) {
+    $remove='Untrust'+$action.Substring(5)
+    try { Invoke-BoundedCert -Prefix worker -Action $remove -Fixtures $fixturesRoot -Logs $Out -Thumbprint $cert.Thumbprint -Seconds 12 }
+    catch { Write-Host ('QA_STAGE FAILED worker.cleanup.'+$remove) }
+  }
+  $cert.Dispose()
 }

@@ -15,6 +15,7 @@ function WslPath([string]$path) {
 }
 function Hex([byte[]]$b) { [BitConverter]::ToString($b).Replace('-','').ToLowerInvariant() }
 
+. (Join-Path $PSScriptRoot 'bounded-cert.ps1')
 $source=(Resolve-Path -LiteralPath $RecipeRoot).Path
 $root=Join-Path $env:RUNNER_TEMP ('ast-upgrade-'+[Guid]::NewGuid().ToString('N'))
 $null=New-Item -ItemType Directory -Path $root
@@ -26,47 +27,44 @@ $fixtureRoot=Join-Path $shared 'fixtures'
 $evidence=Join-Path $shared 'evidence'
 $null=New-Item -ItemType Directory -Path $fixtureRoot,$evidence -Force
 $imported=$false
-$cert=$null
-$transientTrustRoots=$null
+$publicOnly=$null
+$thumbprint=''
 $manifestKey=$null
 $account=$null
 try {
   $v='https://raw.githubusercontent.com/debuerreotype/docker-debian-artifacts/865e49bb5782df1fa4b4c4d8d474e3583b67bfda/trixie/slim/oci/blobs/rootfs.tar.gz'
+  Write-Host 'QA_STAGE START controller.bootstrap-input'
   Invoke-WebRequest -Uri $v -OutFile $tar -MaximumRedirection 0 -TimeoutSec 75
   Assert ((Get-Item -LiteralPath $tar).Length -eq 29842182 -and
           (Get-FileHash -LiteralPath $tar -Algorithm SHA256).Hash.ToLowerInvariant() -ceq '40748add9f4f6f944f334cbfc286590d6e93f60fb06f6ee7ffa1b894080ad861') 'Build environment SHA mismatch'
 
   # Private Authenticode key stays in the runner's disposable CurrentUser store;
   # manifest signing key exists only in this process's memory. No real release keys.
-  $cert=New-SelfSignedCertificate -Subject 'CN=AST Synthetic Upgrade QA' -Type CodeSigningCert -KeyAlgorithm RSA -KeyLength 3072 -HashAlgorithm SHA256 -CertStoreLocation 'Cert:\CurrentUser\My' -NotAfter (Get-Date).AddHours(8)
-  $publicOnly=[Security.Cryptography.X509Certificates.X509Certificate2]::new($cert.RawData)
+  Write-Host 'QA_STAGE PASS controller.bootstrap-input'
+  Invoke-BoundedCert -Prefix controller -Action Create -Fixtures $fixtureRoot -Logs $root -Seconds 40
+  $publicOnly=[Security.Cryptography.X509Certificates.X509Certificate2]::new((Join-Path $fixtureRoot 'qa-only.cer'))
+  $thumbprint=$publicOnly.Thumbprint
   Assert (-not $publicOnly.HasPrivateKey) 'Test conveyance must be public only'
-  [IO.File]::WriteAllBytes((Join-Path $fixtureRoot 'qa-only.cer'),$cert.RawData)
-  $pin=Hex ([Security.Cryptography.SHA256]::HashData($cert.RawData))
+  $pin=Hex ([Security.Cryptography.SHA256]::HashData($publicOnly.RawData))
   $manifestKey=[Security.Cryptography.RSA]::Create(3072)
   $modulus=Hex ($manifestKey.ExportParameters($false).Modulus)
 
+  Write-Host 'QA_STAGE START controller.wsl-build'
   & $wsl --import $os (Join-Path $root 'distro') $tar --version 1
   Assert ($LASTEXITCODE -eq 0) 'Pinned WSL import failed'
   $imported=$true
   $script=(WslPath $source)+'/qa/build-in-wsl.sh'
-  & $wsl -d $os -u root --exec /bin/bash $script (WslPath $source) (WslPath $fixtureRoot) $pin $modulus
+  & $wsl -d $os -u root --exec /usr/bin/timeout -k 5s 240s /bin/bash $script (WslPath $source) (WslPath $fixtureRoot) $pin $modulus
   Assert ($LASTEXITCODE -eq 0) 'Signing fixtures could not be built'
 
-  $transientTrustRoots=[Security.Cryptography.X509Certificates.X509Store]::new('Root','CurrentUser')
-  $transientTrustRoots.Open([Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
-  $transientTrustRoots.Add($publicOnly)
+  Write-Host 'QA_STAGE PASS controller.wsl-build'
+  Invoke-BoundedCert -Prefix controller -Action TrustRoot -Fixtures $fixtureRoot -Logs $root -Thumbprint $thumbprint -Seconds 25
   foreach ($version in @('1.3.0','1.3.1')) {
     $setup=Join-Path $fixtureRoot ('AST-'+$version+'-Windows-x64-Setup.exe')
     $proof=Get-Content -LiteralPath (Join-Path $fixtureRoot ('build-proof-'+$version+'.json')) -Raw | ConvertFrom-Json
     Assert ($proof.installer_not_run -and $proof.qa_fixture -and $proof.version -ceq $version -and
           $proof.payload_count -eq 249 -and (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant() -ceq $proof.sha256) 'Unsigned build byte inventory failed'
-    $null=Set-AuthenticodeSignature -FilePath $setup -Certificate $cert -HashAlgorithm SHA256 -IncludeChain EndEntity
-    $s=Get-AuthenticodeSignature -LiteralPath $setup
-    Assert ($s.Status -eq 'Valid' -and $s.SignatureType -eq 'Authenticode' -and
-            $s.SignerCertificate.Thumbprint -ceq $cert.Thumbprint) 'Fixture binary is not authentically signed'
-    $pe=[System.Diagnostics.FileVersionInfo]::GetVersionInfo($setup)
-    Assert ($pe.ProductName -ceq 'AST' -and $pe.ProductVersion -ceq $version -and $pe.FileDescription -ceq 'AST-AUTO-1') 'Setup PE resources mismatch'
+    Invoke-BoundedCert -Prefix controller -Action Sign -Fixtures $fixtureRoot -Logs $root -Thumbprint $thumbprint -Version $version -Seconds 50
   }
 
   $next='AST-1.3.1-Windows-x64-Setup.exe'
@@ -80,6 +78,10 @@ try {
   [IO.File]::WriteAllBytes((Join-Path $fixtureRoot 'update.json'),$body)
   [IO.File]::WriteAllBytes((Join-Path $fixtureRoot 'update.json.sig'),$sig)
 
+  Write-Host 'QA_STAGE START controller.standard-user'
+  foreach ($file in @('bounded-cert.ps1','cert-stage.ps1')) {
+    Copy-Item -LiteralPath (Join-Path $source ('qa\'+$file)) -Destination (Join-Path $shared $file)
+  }
   $worker=Join-Path $shared 'standard-user.ps1'
   Copy-Item -LiteralPath (Join-Path $source 'qa\standard-user.ps1') -Destination $worker
   $name='ASTAuto'+[Guid]::NewGuid().ToString('N').Substring(0,9)
@@ -96,7 +98,15 @@ try {
             ArgumentList=$args;WorkingDirectory=$shared;PassThru=$true;
             RedirectStandardOutput=(Join-Path $shared 'worker.out');RedirectStandardError=(Join-Path $shared 'worker.err')}
   $job=Start-Process @invoke
-  if (-not $job.WaitForExit(240000)) { $job.Kill(); throw 'Isolated worker exceeded 4 minutes' }
+  $timeout=-not $job.WaitForExit(240000)
+  if ($timeout) { $job.Kill(); $null=$job.WaitForExit(3000) }
+  # Only allowlisted stage records are copied from worker stdout; no paths/tokens.
+  foreach ($ln in (Get-Content -LiteralPath (Join-Path $shared 'worker.out'))) {
+    if ($ln -cmatch '^QA_STAGE (START|PASS|TIMEOUT|FAILED) worker\.[A-Za-z0-9.\-]+( rc=[0-9\-]+)?$') { Write-Host $ln }
+  }
+  if ($timeout) { Write-Host 'QA_STAGE TIMEOUT controller.standard-user'; throw 'Isolated worker exceeded 4 minutes' }
+  Write-Host ('QA_STAGE '+$(if ($job.ExitCode -eq 0) {'PASS'} else {'FAILED'})+' controller.standard-user')
+
   $result=Join-Path $evidence 'upgrade-proof.json'
   if ($job.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $result -PathType Leaf)) {
     $lines=Get-Content -LiteralPath (Join-Path $shared 'worker.err') | Select-String -Pattern 'Stable signed-only fixture stopped at [a-z-]+:'
@@ -109,8 +119,13 @@ try {
 } finally {
   if ($account) { Remove-LocalUser -SID $account.SID -ErrorAction SilentlyContinue }
   if ($manifestKey) { $manifestKey.Dispose() }
-  if ($transientTrustRoots) { $transientTrustRoots.Remove($publicOnly); $transientTrustRoots.Close() }
-  if ($cert) { Remove-Item -LiteralPath ('Cert:\CurrentUser\My\'+$cert.Thumbprint) -DeleteKey -Force -ErrorAction SilentlyContinue }
+  if ($thumbprint) {
+    foreach ($action in @('UntrustRoot','RemoveKey')) {
+      try { Invoke-BoundedCert -Prefix controller -Action $action -Fixtures $fixtureRoot -Logs $root -Thumbprint $thumbprint -Seconds 12 }
+      catch { Write-Host ('QA_STAGE FAILED controller.cleanup.'+$action) }
+    }
+  }
+  if ($publicOnly) { $publicOnly.Dispose() }
   if ($imported) {
     & $wsl --terminate $os | Out-Null
     & $wsl --unregister $os | Out-Null

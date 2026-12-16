@@ -34,7 +34,7 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           $root=Join-Path (Get-Location) '.ci/ast-stable'
-          foreach ($f in @('host.ps1','standard-user.ps1')) {
+          foreach ($f in @('host.ps1','standard-user.ps1','bounded-cert.ps1','cert-stage.ps1')) {
             $tokens=$errs=$null
             $null=[System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Join-Path $root 'qa') $f),[ref]$tokens,[ref]$errs)
             if ($errs.Count) { throw ('Fixture parser rejected '+$f) }
