@@ -27,6 +27,7 @@ function paint(){
   $('tool-status').textContent=node.state==='READY'?t('dep.nameVersion',{tool:'Node.js',version:node.version}):t('dep.nodeStatus');
   $('offer').hidden=!(node.state==='MISSING'&&node.auto_install_supported===true);
   paintCatalog();
+  paintUpdates();
 }
 async function run(which){
   if(pending)return;
@@ -157,4 +158,51 @@ $('toolbox-confirm').onclick=async()=>{
  try{batchResult=await post('api/toolbox-confirm',{nonce,consent:true});}catch{batchResult={state:'FAILED'};}
  selections.clear();batchBusy=false;await refreshCatalog();
 };
-(async()=>{const setup=await get('api/locale');lang=setup.locale;maps=setup.labels;node=await get('api/tools');paint();await refreshCatalog();})().catch(()=>{});
+let updates=null, updateBusy=false, updateTimer;
+function paintUpdates(){
+ const u=updates||{}, state=updateBusy?'CHECKING':(u.state||'IDLE');
+ const busy=updateBusy||['CHECKING','DOWNLOADING'].includes(state);
+ $('updates-version').textContent=t('updates.version',{version:u.current});
+ if(!updateBusy)$('updates-auto').checked=u.auto===true;
+ $('updates-auto').disabled=$('updates-check').disabled=!u.supported||busy;
+ if(!updateBusy)$('updates-install').checked=u.install===true;
+ $('updates-install').disabled=!u.can_install||!u.auto||busy;
+ $('quit').disabled=busy||pending||batchBusy;
+ $('updates-download').hidden=state!=='AVAILABLE'||!u.release;
+ $('updates-status').textContent=t('updates.'+state);
+ const info=u.release;
+ $('updates-proof').textContent=info&&['AVAILABLE','STAGED','PENDING_EXIT'].includes(state)?
+  info.filename+' · '+(info.size/1048576).toFixed(2)+' MiB\nSHA-256: '+info.sha256+(info.path?'\n'+info.path:''):'';
+}
+async function refreshUpdates(path, data){
+ if(updateBusy)return;
+ clearTimeout(updateTimer);
+ updateBusy=true;
+ if(path)paintUpdates();
+ try{
+  updates=await (path?post('api/updates-'+path,data):get('api/updates'));
+ }catch{updates={...updates,state:'BUSY'};}
+ updateBusy=false;paintUpdates();
+ if(updates.supported){
+  const running=['CHECKING','DOWNLOADING','BUSY'].includes(updates.state);
+  if(updates.auto||running)updateTimer=setTimeout(()=>refreshUpdates(),running||path==='policy'?1200:300000);
+ }
+}
+$('updates-auto').onchange=()=>refreshUpdates('policy',{enabled:$('updates-auto').checked});
+$('updates-install').onchange=()=>refreshUpdates('install',{enabled:$('updates-install').checked});
+$('quit').onclick=async()=>{
+ if(updateBusy||pending||batchBusy)return;
+ try{
+  const quitting=await post('api/quit',{});
+  if(quitting.state!=='CLOSING')throw Error();
+  clearTimeout(updateTimer);
+  document.querySelectorAll('input,select,button').forEach(e=>e.disabled=true);
+  $('quit-status').textContent=t('updates.closing');
+ }catch{$('quit-status').textContent=t('updates.BUSY');}
+};
+$('updates-check').onclick=()=>refreshUpdates('check',{});
+$('updates-download').onclick=()=>{
+ const {version,sha256}=updates.release;
+ refreshUpdates('download',{version,sha256,consent:true});
+};
+(async()=>{const setup=await get('api/locale');lang=setup.locale;maps=setup.labels;refreshUpdates();node=await get('api/tools');paint();await refreshCatalog();})().catch(()=>{});

@@ -96,7 +96,7 @@ class ToolboxTest(unittest.TestCase):
                 _prepare_payload("rg",{**p,"member_sha256":"f"*64},archive,payload)
 
     def test_github_redirect_does_not_accept_host_tricks(self):
-        good="https://release-assets.githubusercontent.com/github-production-release-asset-2e65be/abc"
+        good="https://release-assets.githubusercontent.com/github-production-release-asset-2e65be/53631945/23f3f0ef-c6f5-49c2-b661-9ef1bb2bd61d"
         self.assertTrue(_github_asset(good))
         for url in (good.replace("https:","http:"),good.replace("githubusercontent.com","githubusercontent.com.evil.test"),
                     good.replace("release-assets","somewhere"),good.replace("/github-production-release-asset-2e65be","/else")):

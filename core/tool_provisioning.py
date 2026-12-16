@@ -71,7 +71,11 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def _github_asset(url):
     p = urlsplit(url)
-    return p.scheme == 'https' and p.netloc == 'release-assets.githubusercontent.com' and p.path.startswith('/github-production-release-asset-') and not p.fragment
+    # BurntSushi/ripgrep (53631945): current CDN route and legacy sharded route.
+    return (p.scheme == 'https' and p.netloc == 'release-assets.githubusercontent.com'
+            and not p.fragment and re.fullmatch(
+                r'/github-production-release-asset(?:-[0-9a-f]{6})?/53631945/'
+                r'[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}', p.path) is not None)
 
 
 class PinnedAssetRedirect(urllib.request.HTTPRedirectHandler):
@@ -80,7 +84,8 @@ class PinnedAssetRedirect(urllib.request.HTTPRedirectHandler):
         self.used = False
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if self.used or req.full_url != self.source or not _github_asset(newurl):
+        if (self.used or req.full_url != self.source or self.source != PINS['rg']['url']
+                or code not in (301, 302, 303, 307, 308) or not _github_asset(newurl)):
             raise ProvisionError('DOWNLOAD_REDIRECT')
         self.used = True
         return super().redirect_request(req, fp, code, msg, headers, newurl)
@@ -331,7 +336,7 @@ class ToolProvisioner:
 
     @staticmethod
     def _download(pin, dest):
-        # Không dùng redirect, token, HTTP proxy/env config, URL hoặc checksum từ người dùng.
+        # Chỉ cho phép 1 redirect từ ripgrep tới CDN chính thức. Không dùng proxy, token hoặc URL từ người dùng.
         redirect = PinnedAssetRedirect(pin['url']) if 'member' in pin else NoRedirect()
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), redirect,
                                              urllib.request.HTTPSHandler(context=ssl.create_default_context()))

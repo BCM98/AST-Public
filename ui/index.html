@@ -6,6 +6,17 @@
 <ol><li data-t="intro.route"></li><li data-t="intro.cache"></li><li data-t="intro.agent"></li></ol>
 <p><a id="read-intro" href="intro" data-t="intro.more"></a> · <a href="guide" data-t="nav.help"></a></p>
 </section>
+<section aria-labelledby="updates-title" id="updates">
+<h2 id="updates-title" data-t="updates.title"></h2>
+<p><span id="updates-version"></span> · <a href="https://github.com/BCM98/AST-Public/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a></p>
+<label><input type="checkbox" id="updates-auto" disabled> <span data-t="updates.auto"></span></label>
+<label><input type="checkbox" id="updates-install" disabled> <span data-t="updates.install"></span></label>
+<p data-t="updates.note"></p>
+<p class="buttons"><button id="updates-check" disabled data-t="updates.check"></button>
+<button id="updates-download" hidden data-t="updates.download"></button></p>
+<p id="updates-status" role="status"></p>
+<p id="updates-proof"></p>
+</section>
 <section aria-labelledby="work"><h2 id="work" data-t="nav.workflows"></h2>
 <label><span data-t="workflow.choose"></span><select id="workflow"><option value="WF-IMAGE" data-t="workflow.image"></option><option value="WF-GLB" data-t="workflow.glb"></option><option value="WF-CHARACTER" data-t="workflow.rig"></option><option value="WF-ANIMATION" data-t="workflow.clip"></option><option value="WF-GAMEPLAY" data-t="workflow.symbols"></option></select></label>
 <p id="scope"></p><label><span data-t="asset.choose"></span><input id="input" type="file" accept=".png,.jpg,.jpeg"></label>
@@ -33,5 +44,5 @@
 <details><summary data-t="toolbox.singleNode"></summary><p id="tool-status" aria-live="polite"></p><button id="offer" hidden data-t="dep.reviewOffer"></button></details>
 <dialog id="consent"><h3 data-t="dep.consentTitle"></h3><p id="offerinfo"></p><p id="offerurl"></p><button id="decline" data-t="dep.notNow" autofocus></button><button id="approve" data-t="dep.approve"></button></dialog>
 </section>
-<footer><a href="guide" data-t="nav.help"></a></footer>
+<footer><a href="guide" data-t="nav.help"></a><button id="quit" data-t="updates.quit"></button><p id="quit-status" role="status"></p></footer>
 <script src="app.js" defer></script></main></body></html>

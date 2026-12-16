@@ -156,3 +156,32 @@ class ProvisionChecks(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
+
+
+class RipgrepRedirectTests(unittest.TestCase):
+    def test_real_cdn_routes_and_no_second_hop(self):
+        from urllib.request import Request
+        from core.tool_provisioning import PinnedAssetRedirect
+        for suffix in ("", "-2e65be"):
+            url = ("https://release-assets.githubusercontent.com/github-production-release-asset"
+                   + suffix + "/53631945/23f3f0ef-c6f5-49c2-b661-9ef1bb2bd61d?fixture=yes")
+            source = PINS["rg"]["url"]
+            handler = PinnedAssetRedirect(source)
+            self.assertEqual(handler.redirect_request(Request(source), None, 302, "", {}, url).full_url, url)
+            with self.assertRaises(ProvisionError):
+                handler.redirect_request(Request(source), None, 302, "", {}, url)
+
+    def test_cdn_lookalikes_denied(self):
+        from urllib.request import Request
+        from core.tool_provisioning import PinnedAssetRedirect
+        src = PINS["rg"]["url"]
+        url = ("https://release-assets.githubusercontent.com/github-production-release-asset/"
+               "53631945/23f3f0ef-c6f5-49c2-b661-9ef1bb2bd61d")
+        for bad in (url.replace("https:", "http:"), url+"#out", url.replace("53631945", "999"),
+                    url+"/..", url.replace(".com/", ".com.evil.invalid/"), url.replace(".com/", ".com:88/"),
+                    url.replace("https://", "https://user@"), url.replace("asset/", "asset-anything/")):
+            with self.assertRaises(ProvisionError):
+                PinnedAssetRedirect(src).redirect_request(Request(src), None, 302, "", {}, bad)
+        with self.assertRaises(ProvisionError):
+            PinnedAssetRedirect(PINS["node"]["url"]).redirect_request(
+                Request(PINS["node"]["url"]), None, 302, "", {}, url)

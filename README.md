@@ -54,3 +54,7 @@ python -I -B -X utf8 launcher.py ui
 Mở địa chỉ cục bộ được in trên cùng máy; không chia sẻ URL phiên hoặc mở UI ra Internet. Chọn mẫu hoặc bản sao tài nguyên được phép dùng. Khi thiếu công cụ, đọc công dụng, luồng cần nó và nguồn chính thức trước khi quyết định tải. **Cài tất cả**, nếu được bản dùng hỗ trợ, chỉ áp dụng cho các mục được liệt kê rõ và có gói đã xác minh trên nền tảng đó. Những mục cài tay hoặc không được hỗ trợ vẫn báo riêng. Chỉ hiện **“Sẵn sàng cho tác nhân AI”** đối với luồng đã tự kiểm chạy thật và xác minh đầu ra.
 
 `REVIEW_REQUIRED` là cần người xem kết quả, không phải duyệt mỹ thuật. Công bố kiểm thử, bộ cài, nền tảng và tiết kiệm hạn mức chỉ theo bằng chứng của từng bản. Xem [giấy phép](LICENSE) và [thông báo bên thứ ba](THIRD_PARTY_NOTICES.md). AST và XCE là hai sản phẩm độc lập.
+
+## Cập nhật AST trên Windows x64
+
+Trong Studio, **Cập nhật AST** tách hai lựa chọn mặc định tắt: tự tải bản ổn định và tự cài sau khi thoát. Kiểm tra thủ công không tự cho phép cài. Chỉ dùng chữ ký phát hành đã xác minh. **Bản 1.2.0-preview.2 chưa gắn khóa của nhà phát hành**: các lựa chọn bị vô hiệu, không kiểm tra mạng hay tự chạy tệp. Bản trước chưa có bộ kết nối cần nâng cấp lần đầu bằng tay. [Quy trình xác minh và phát hành](docs/UPDATES.md).

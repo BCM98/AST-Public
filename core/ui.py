@@ -10,6 +10,7 @@ import threading
 from .base import HOME, ROOT, Blocked, read, save, within
 from .cli import doctor, init_data, self_test
 from .toolbox import Toolbox
+from .updates import Updates
 from .execute import assets, exact_binding, execute, find_job, reserve, validate, workflow, register_asset
 
 SAFE_LANGS = {"vi", "en", "zh-Hans"}
@@ -72,6 +73,7 @@ def main():
         tool = None
 
     toolbox = Toolbox(tool)
+    updates = Updates(job_lock)
     token=secrets.token_urlsafe(32)
     prefix="/"+token+"/"
     locale=within(HOME/"config"/"locale.json")
@@ -110,6 +112,7 @@ def main():
             if key=="api/locale":
                 user=read(locale).get("locale") if locale.is_file() else "vi"
                 return self.json({"locale":user if user in SAFE_LANGS else "vi","labels":locales})
+            if key=="api/updates":return self.json(updates.status())
             if key=="api/health":return self.json(doctor())
             if key=="api/toolbox":return self.json(toolbox.summary())
             if key=="intro":return self.send((ROOT/"README.md").read_bytes(),"text/plain")
@@ -146,6 +149,29 @@ def main():
                     lang=payload["locale"]
                     if lang not in SAFE_LANGS:raise Blocked("LOCALE")
                     save(locale,{"locale":lang});return self.json({"locale":lang})
+                if key=="api/quit":
+                    require_fields(payload,set())
+                    if (updates.state["state"] in ("CHECKING","DOWNLOADING")
+                            or not job_lock.acquire(blocking=False)):
+                        return self.json({"error":"BUSY"},409)
+                    try:
+                        self.json({"state":"CLOSING"})
+                    finally:
+                        server.shutdown()
+                    return
+                if key=="api/updates-install":
+                    require_fields(payload,{"enabled"})
+                    return self.json(updates.configure_install(payload["enabled"]))
+                if key=="api/updates-policy":
+                    require_fields(payload,{"enabled"})
+                    return self.json(updates.configure(payload["enabled"]))
+                if key=="api/updates-check":
+                    require_fields(payload,set())
+                    return self.json(updates.check())
+                if key=="api/updates-download":
+                    require_fields(payload,{"version","sha256","consent"})
+                    if payload["consent"] is not True:raise Blocked("CONSENT_REQUIRED")
+                    return self.json(updates.check(selected=(payload["version"],payload["sha256"])))
                 if key=="api/toolbox-offer":
                     require_fields(payload,{"tools"})
                     return self.json(toolbox.offer(payload["tools"]))
@@ -189,6 +215,17 @@ def main():
     server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
     host="127.0.0.1:"+str(server.server_port)
     print("http://"+host+prefix,flush=True)
+    updates.start()
     try:server.serve_forever()
-    except KeyboardInterrupt:return 0
+    except KeyboardInterrupt:
+        # Ctrl+C is not a request to install anything. Only the explicit Studio quit hands off.
+        return 0
     finally:server.server_close()
+    if updates.state["state"] == "REJECTED":
+        return 0
+    try:
+        from .after_exit import schedule
+        schedule()
+    except Exception:
+        print("AST: update handoff deferred.",flush=True)
+    return 0

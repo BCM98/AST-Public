@@ -11,3 +11,6 @@ header{display:flex;justify-content:space-between;align-items:center;gap:1rem}h1
 #toolbox-dialog{max-width:min(90vw,680px)}
 
 #query-wrap[hidden]{display:none}
+
+#updates-proof{overflow-wrap:anywhere;color:var(--accent);white-space:pre-wrap}
+footer{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center;justify-content:space-between}#quit-status{width:100%}
