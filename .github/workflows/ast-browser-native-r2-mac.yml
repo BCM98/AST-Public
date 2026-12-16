@@ -1,0 +1,47 @@
+name: AST default browser Mac corrective round 2
+'on':
+  push:
+    branches:
+    - qa/ast-browser-native-r2-mac
+permissions:
+  contents: read
+jobs:
+  mac:
+    name: macOS ${{ matrix.arch }} corrective round 2
+    if: 'github.repository == ''BCM98/AST-Public'' && github.event.repository.id == 1498232762 && github.event.repository.private == false && github.ref == ''refs/heads/qa/ast-browser-native-r2-mac'' && github.event_name == ''push'' && github.run_attempt == ''1'' && startsWith(github.event.head_commit.message, ''QA: AST default browser Mac corrective round 2 52a0a520'')'
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - arch: arm64
+          host: macos-15
+          attempt: A
+        - arch: x86_64
+          host: macos-15-intel
+          attempt: A
+    steps:
+    - name: Verify exact QA push and check out pinned AST public source
+      shell: bash
+      run: |
+        set -euo pipefail
+        [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+        python3 -B - "$GITHUB_EVENT_PATH" "$GITHUB_SHA" <<'PYVERIFY'
+        import json,sys
+        from pathlib import Path
+        x=json.loads(Path(sys.argv[1]).read_text())
+        if x['after']!=sys.argv[2] or x['ref']!='refs/heads/qa/ast-browser-native-r2-mac' or x['head_commit']['message'].rstrip('\r\n')!='QA: AST default browser Mac corrective round 2 52a0a520':
+            raise SystemExit("Unexpected test trigger")
+        PYVERIFY
+        git init -q .
+        git -c core.autocrlf=false fetch -q --no-tags --depth=1 https://github.com/BCM98/AST-Public.git "$GITHUB_SHA" 52a0a52054c535d06ef84cac321984ca3e32fe52 c0a467aae6d2b3f2047e5bdaa9a800824dfa9d24
+        git -c core.autocrlf=false checkout -q --detach "$GITHUB_SHA"
+        test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+        test "$(git rev-parse '52a0a52054c535d06ef84cac321984ca3e32fe52^{tree}')" = 1ff795c721524c612472f72b1158adcd1041f1c6
+        git -c core.autocrlf=false worktree add --quiet --detach "$RUNNER_TEMP/ast-source" 52a0a52054c535d06ef84cac321984ca3e32fe52
+    - name: Verify exact archive, run controlled packaged proof, and then genuine GUI if eligible
+      shell: bash
+      run: python3 -B -u .ci/ast-browser-r2/run_macos_round2.py "$RUNNER_TEMP/ast-source" "$AST_QA_ARCH"
+      env:
+        AST_QA_ARCH: ${{ matrix.arch }}
