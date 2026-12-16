@@ -14,17 +14,17 @@ AST chia công việc theo vai trò, đầu vào, công cụ và tiêu chí ki�
 
 | Phiên bản | Tệp tải |
 | --- | --- |
-| 1.2.0-preview.2 | [Tải ZIP mã nguồn](https://codeload.github.com/BCM98/AST-Public/zip/116602931e6e0e04e11085ebcb608da0a4b39e9a) |
+| 1.2.0-preview.2 | [Tải ZIP mã nguồn](https://codeload.github.com/BCM98/AST-Public/zip/2489c613cb99a301d9af2c935c3bd024bde66cf9) |
 
-### Bộ cài thử 1.2.0-preview.2
+### Bộ cài thử 1.2.0-preview.2, dựng lại từ `main`
 
 | Nền tảng | Tải trực tiếp |
 | --- | --- |
-| Windows x64 | [Tải bộ cài .exe](https://github.com/BCM98/AST-Public/releases/download/v1.2.0-preview.2/AST-1.2.0-preview.2-Windows-x64-Branded-Setup.exe) |
-| macOS Apple Silicon (ARM64) | [Tải ZIP](https://github.com/BCM98/AST-Public/releases/download/v1.2.0-preview.2/AST-1.2.0-preview.2-macOS-arm64-Preview.zip) |
-| macOS Intel (x86_64) | [Tải ZIP](https://github.com/BCM98/AST-Public/releases/download/v1.2.0-preview.2/AST-1.2.0-preview.2-macOS-x86_64-Preview.zip) |
+| Windows x64 | [Tải bộ cài .exe](https://github.com/BCM98/AST-Public/releases/download/v1.2.0-preview.2-main.1/AST-1.2.0-preview.2-Windows-x64-Branded-Setup.exe) |
+| macOS Apple Silicon (ARM64) | [Tải ZIP](https://github.com/BCM98/AST-Public/releases/download/v1.2.0-preview.2-main.1/AST-1.2.0-preview.2-macOS-arm64-Preview.zip) |
+| macOS Intel (x86_64) | [Tải ZIP](https://github.com/BCM98/AST-Public/releases/download/v1.2.0-preview.2-main.1/AST-1.2.0-preview.2-macOS-x86_64-Preview.zip) |
 
-**Bản thử chưa ký số, không phải bản ổn định.** Tự cập nhật chưa bật. Xem SHA-256, phạm vi kiểm thử và lưu ý cài đặt tại [trang phát hành](https://github.com/BCM98/AST-Public/releases/tag/v1.2.0-preview.2).
+**Bản thử chưa ký số, không phải bản ổn định.** Tự cập nhật chưa bật. Xem SHA-256, phạm vi kiểm thử và lưu ý cài đặt tại [trang phát hành](https://github.com/BCM98/AST-Public/releases/tag/v1.2.0-preview.2-main.1).
 
 ## AST có gì?
 
