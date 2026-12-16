@@ -1,0 +1,67 @@
+name: AST Windows branded exact-binary lifecycle (no release)
+
+on:
+  push:
+    branches:
+      - qa/ast-branded-windows
+
+permissions:
+  contents: read
+
+jobs:
+  ast-branded-native:
+    if: >-
+      github.repository == 'BCM98/AST-Public' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/qa/ast-branded-windows' &&
+      startsWith(github.event.head_commit.message, 'QA: AST branded Windows lifecycle A/B')
+    strategy:
+      fail-fast: false
+      matrix:
+        repetition: [A, B]
+    runs-on: windows-2022
+    timeout-minutes: 15
+    name: AST branded Windows lifecycle (${{ matrix.repetition }})
+    steps:
+      - name: Validate exact one-shot trigger and checkout its QA sources
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_SHA -cnotmatch '^[a-f0-9]{40}$') { throw 'Untrusted revision' }
+          $event = Get-Content -LiteralPath $env:GITHUB_EVENT_PATH -Raw | ConvertFrom-Json
+          if ($event.after -cne $env:GITHUB_SHA -or $event.ref -cne 'refs/heads/qa/ast-branded-windows' -or
+              ([string]$event.head_commit.message).TrimEnd([char[]]@([char]13,[char]10)) -cne 'QA: AST branded Windows lifecycle A/B') {
+            throw 'Trigger does not match exact reviewed one-shot QA marker.'
+          }
+          git init --quiet .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git -c core.autocrlf=false fetch --quiet --no-tags --depth=1 https://github.com/BCM98/AST-Public.git $env:GITHUB_SHA
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((git rev-parse HEAD) -cne $env:GITHUB_SHA) { throw 'Revision mismatch' }
+          Write-Host "Auditable QA source tree: $(git rev-parse 'HEAD^{tree}')"
+      - name: Validate Windows PowerShell 5.1 harness syntax
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($file in @('bootstrap-wsl.ps1','hosted-controller.ps1','standard-user-worker.ps1')) {
+            $scriptPath = Join-Path (Join-Path (Get-Location) '.ci/ast-branded-windows') $file
+            $tokens = $parseErrors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath,[ref]$tokens,[ref]$parseErrors)
+            if ($parseErrors.Count) { throw ('Windows PowerShell parser rejected ' + $file) }
+          }
+      - name: Rebuild exact branded EXE from public source and pinned vectors inside runner
+        shell: pwsh
+        run: ./.ci/ast-branded-windows/bootstrap-wsl.ps1 -RecipeRoot ./.ci/ast-branded-windows
+      - name: Native Windows install, logo, loopback UI, samples, locales, update lock and uninstall
+        shell: pwsh
+        run: |
+          ./.ci/ast-branded-windows/hosted-controller.ps1 -Setup $env:AST_INSTALLER_PATH -ExpectedHash '1397a023e7a390592584fbb2f08a9ca3756f07a5a55ad0f17f8f6e45e537cb1a' -Worker ./.ci/ast-branded-windows/standard-user-worker.ps1 -VendorMode none
+      - name: Remove local copy of setup, never upload
+        if: always()
+        shell: pwsh
+        run: |
+          if ($env:AST_INSTALLER_PATH -and (Test-Path -LiteralPath $env:AST_INSTALLER_PATH -PathType Leaf)) {
+            Remove-Item -LiteralPath $env:AST_INSTALLER_PATH -Force
+          }
