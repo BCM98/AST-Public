@@ -45,7 +45,7 @@ Section "AST Preview" Deliver
   SetOutPath "$INSTDIR"
   File /r "@MEDIA@/*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortCut "$SMPROGRAMS\AST 1.2 Preview.lnk" "$INSTDIR\AST-Preview.cmd" "ui" "$INSTDIR\AST.ico" 0
+  CreateShortCut "$SMPROGRAMS\AST 1.2 Preview.lnk" "$INSTDIR\runtime\pythonw.exe" '-I -B -X utf8 "$INSTDIR\app\launcher.py" ui --open-browser' "$INSTDIR\AST.ico" 0
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ASTPreview12" "DisplayIcon" '"$INSTDIR\AST.ico"'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ASTPreview12" "DisplayName" "AST 1.2 Preview"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ASTPreview12" "UninstallString" '"$INSTDIR\Uninstall.exe"'

@@ -417,3 +417,129 @@ class StudioTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 runpy.run_path(str(base.ROOT / "launcher.py"), run_name="__main__")
         self.assertEqual(events, ["locked", "run", "unlocked"])
+
+
+    def test_cli_opt_out_keeps_legacy_ui(self):
+        import sys
+        from core import cli, ui
+        for switches, active in (([], False), (["--no-open-browser"], False), (["--open-browser"], True)):
+            with self.subTest(switches=switches):
+                with (patch.object(sys, "argv", ["ast", "ui", *switches]),
+                      patch.object(ui, "main", return_value=0) as studio):
+                    self.assertEqual(cli.main(), 0)
+                studio.assert_called_once_with(open_browser=active)
+
+    def test_gui_startup_error_with_no_console(self):
+        import runpy, sys
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from core import cli
+        dialog = Mock()
+        ctypes = SimpleNamespace(windll=SimpleNamespace(user32=SimpleNamespace(MessageBoxW=dialog)))
+        with (patch.object(sys, "argv", ["ast", "ui", "--open-browser"]),
+              patch.object(sys, "path", sys.path.copy()), patch.object(sys, "platform", "win32"),
+              patch.object(sys, "stdout", None), patch.object(sys, "stderr", None),
+              patch.dict(sys.modules, ctypes=ctypes),
+              patch.object(cli, "main", side_effect=PermissionError("SECRET INTERNAL LOCATION"))):
+            with self.assertRaises(SystemExit) as failed:
+                runpy.run_path(str(base.ROOT / "launcher.py"), run_name="__main__")
+        self.assertEqual(failed.exception.code, 2)
+        dialog.assert_called_once()
+        self.assertNotIn("SECRET", str(dialog.call_args))
+
+    def test_browser_dispatch_after_bind_using_controlled_client(self):
+        import os, sys
+        payload = r"""
+import json, os, pathlib, threading, urllib.request, urllib.parse
+from unittest.mock import patch
+from core import ui
+fail=[]
+clients=[]
+def dispatch(url):
+    parts=urllib.parse.urlsplit(url)
+    assert parts.hostname=="127.0.0.1" and len(parts.path)==45
+    def check():
+        client=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        headers={"Origin":"http://"+parts.netloc,"Content-Type":"application/json","User-Agent":"Chrome/fixture"}
+        def hit(route='',data=None):
+            body=None if data is None else json.dumps(data).encode()
+            with client.open(urllib.request.Request(url+route,data=body,headers=headers),timeout=4) as resp:
+                return resp.read()
+        try:
+            assert b'id="quit"' in hit()
+            assert json.loads(hit('api/locale'))['launch_proof'] is True
+            ready={'title_matches':True,'visible':True,'interactive':True}
+            assert json.loads(hit('api/browser-ready',ready))['state']=='READY'
+        except Exception:
+            fail.append('listener/browser capability proof failed')
+        finally:
+            hit('api/quit',{})
+    worker=threading.Thread(target=check,daemon=True);clients.append(worker);worker.start()
+    return True
+with patch.object(ui, '_open_default_browser', side_effect=dispatch):
+    assert ui.main(open_browser=True)==0
+assert len(clients)==1
+clients[0].join(5)
+assert not fail and not clients[0].is_alive()
+name=".ast-browser-"+os.environ["AST_BROWSER_QA"]+".json"
+text=(pathlib.Path.home()/name).read_text()
+events=[json.loads(row) for row in text.splitlines()]
+assert {v["event"] for v in events}=={"dispatch","document","ready"}
+assert next(v for v in events if v["event"]=="dispatch")["accepted"] is True
+assert next(v for v in events if v["event"]=="ready")["title_matches"] is True
+assert "127.0.0.1" not in text and "Chrome/fixture" not in text and "http" not in text
+"""
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp).resolve()
+            env = {**os.environ, "AST_HOME": str(home/"workspace"), "HOME":str(home),
+                   "USERPROFILE":str(home), "AST_BROWSER_QA":"b"*32}
+            result = subprocess.run([sys.executable, "-B", "-c", payload], cwd=base.ROOT,
+                                    env=env,capture_output=True,text=True,timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    def test_browser_failure_keeps_token_local_and_cancels_cleanly(self):
+        import os, sys
+        payload = r"""
+from core import ui,after_exit
+from unittest.mock import patch
+seen=[]
+def fallback(local):
+    assert ui.LOCAL_URL.fullmatch(local)
+    seen.append(True)
+    return False
+with (patch.object(ui,'_open_default_browser',side_effect=OSError("internal")),
+      patch.object(ui,'_local_fallback',side_effect=fallback),
+      patch.object(after_exit,'schedule') as updater):
+    assert ui.main(open_browser=True)==2
+    updater.assert_not_called()
+assert seen==[True]
+"""
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp).resolve()
+            env = {**os.environ, "AST_HOME": str(home/"workspace"), "HOME":str(home),
+                   "USERPROFILE":str(home), "AST_BROWSER_QA":"../invalid"}
+            result = subprocess.run([sys.executable, "-B", "-c", payload], cwd=base.ROOT,
+                                    env=env,capture_output=True,text=True,timeout=20)
+            self.assertFalse(list(home.glob(".ast-browser-*")))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    def test_macos_uses_launch_services_without_subprocess_or_argv(self):
+        import sys
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from core import ui
+        cap = "http://127.0.0.1:32123/" + "a"*43 + "/"
+        make, opened, drop = Mock(return_value=321), Mock(return_value=0), Mock()
+        lib = [SimpleNamespace(CFURLCreateWithBytes=make, CFRelease=drop),
+               SimpleNamespace(LSOpenCFURLRef=opened)]
+        with (patch.object(sys, "platform", "darwin"), patch("ctypes.CDLL", side_effect=lib) as load,
+              patch.object(ui.subprocess, "run") as spawn):
+            self.assertTrue(ui._open_default_browser(cap))
+            self.assertFalse(ui._open_default_browser("https://example.test/"))
+        self.assertEqual(load.call_count, 2)
+        make.assert_called_once_with(None, cap.encode(), len(cap), 0x08000100, None)
+        opened.assert_called_once_with(321, None)
+        drop.assert_called_once_with(321)
+        spawn.assert_not_called()

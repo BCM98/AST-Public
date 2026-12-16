@@ -79,7 +79,11 @@ for name,digest in PINFILES:
 tool=portable/'usr'
 pth=media/'runtime'/'python312._pth'
 pth.write_bytes(b'python312.zip\r\n.\r\n..\\app\r\n..\\vendorpy\r\n')
-(media/'AST-Preview.cmd').write_bytes(b'@echo off\r\n"%~dp0runtime\\python.exe" -I -B -X utf8 "%~dp0app\\launcher.py" %*\r\n')
+(media/'AST-Preview.cmd').write_bytes(
+ b'@echo off\r\nif not "%~1"=="" goto cli\r\n'
+ b'start "" "%~dp0runtime\\pythonw.exe" -I -B -X utf8 "%~dp0app\\launcher.py" ui --open-browser\r\n'
+ b'exit /b\r\n:cli\r\n"%~dp0runtime\\python.exe" -I -B -X utf8 "%~dp0app\\launcher.py" %*\r\n'
+)
 shutil.copyfile(tool/'share/doc/nsis/copyright',media/'NSIS-COPYRIGHT.txt')
 shutil.copyfile(HERE/'WINDOWS-DRAFT.txt',media/'WINDOWS-DRAFT.txt')
 files=lambda:{x.relative_to(media).as_posix():sha(x) for x in sorted(media.rglob('*')) if x.is_file()}

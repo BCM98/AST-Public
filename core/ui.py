@@ -2,6 +2,10 @@
 from base64 import b64decode
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
+import re
+import subprocess
+import sys
 from pathlib import Path
 import secrets
 import struct
@@ -18,6 +22,110 @@ LIMIT = 20_000_000
 ASSETS = {"": ("index.html", "text/html"), "style.css": ("style.css", "text/css"),
           "app.js": ("app.js", "application/javascript")}
 job_lock = threading.Lock()
+
+
+LOCAL_URL = re.compile(r"http://127\.0\.0\.1:[1-9]\d{0,4}/[A-Za-z0-9_-]{43}/")
+QA_NONCE = re.compile(r"[a-f0-9]{32}")
+
+
+def _mac(script, timeout=60):
+    return subprocess.run(["/usr/bin/osascript", "-"], input=script, text=True, timeout=timeout,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode == 0
+
+
+def _windows_dialog(message, style):
+    from ctypes import windll
+    return windll.user32.MessageBoxW(None, message, "AST Studio", style)
+
+
+def _open_macos_url(url):
+    """Open through Launch Services, without a script or a process argument."""
+    from ctypes import CDLL, c_char_p, c_int32, c_long, c_uint32, c_void_p
+    cf = CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+    ls = CDLL("/System/Library/Frameworks/CoreServices.framework/CoreServices")
+    make = cf.CFURLCreateWithBytes
+    make.argtypes = [c_void_p, c_char_p, c_long, c_uint32, c_void_p]
+    make.restype = c_void_p
+    release = cf.CFRelease
+    release.argtypes = [c_void_p]
+    release.restype = None
+    open_url = ls.LSOpenCFURLRef
+    open_url.argtypes = [c_void_p, c_void_p]
+    open_url.restype = c_int32
+    encoded_url = url.encode("ascii")
+    local = make(None, encoded_url, len(encoded_url), 0x08000100, None)
+    if not local:
+        return False
+    try:
+        return open_url(local, None) == 0
+    finally:
+        release(local)
+
+
+def _open_default_browser(url):
+    if not LOCAL_URL.fullmatch(url):
+        return False
+    if sys.platform == "win32":
+        os.startfile(url)
+        return True
+    if sys.platform == "darwin":
+        return _open_macos_url(url)
+    # Packaged GUI launch is supported on Windows and macOS only.
+    return False
+
+
+def _local_fallback(url):
+    if not LOCAL_URL.fullmatch(url):
+        return False
+    try:
+        if sys.platform == "win32":
+            text = ("AST chưa thấy trình duyệt mở. Ctrl+C sao chép nội dung hộp thoại. "
+                    "Chỉ dùng địa chỉ trên máy này. OK để giữ AST chạy; Cancel để thoát.\n\n" + url)
+            return _windows_dialog(text, 0x00010031) == 1
+        if sys.platform == "darwin":
+            return _mac('display dialog "Sao chép địa chỉ chỉ để mở trên máy này." default answer "'
+                        + url + '" buttons {"Cancel", "OK"} default button "OK" cancel button "Cancel" '
+                        'with title "AST Studio" with icon caution\n', timeout=120)
+        if sys.stderr is not None and sys.stderr.isatty():
+            print("AST Studio chưa mở. Chạy lại bằng ui --no-open-browser.", file=sys.stderr, flush=True)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return False
+
+
+class _BrowserProof:
+    """Opt-in native QA receipt. Never record a URL, port, header value or workspace path."""
+    def __init__(self, enabled):
+        self.lock = threading.Lock()
+        self.stream = None
+        nonce = os.environ.get("AST_BROWSER_QA", "")
+        if enabled and QA_NONCE.fullmatch(nonce):
+            try:
+                self.stream = (Path.home() / (".ast-browser-" + nonce + ".json")).open("x", encoding="ascii")
+            except OSError:
+                pass
+
+    @property
+    def enabled(self):
+        return self.stream is not None
+
+    def emit(self, event, ua="", **fields):
+        family = next((name for needle, name in (
+            ("Edg/", "Edge"), ("Firefox/", "Firefox"), ("Chrome/", "Chrome"),
+            ("Safari/", "Safari")) if needle in ua), "Other")
+        with self.lock:
+            if self.stream is not None:
+                try:
+                    self.stream.write(json.dumps({"event": event, "pid": os.getpid(), "family": family, **fields}) + "\n")
+                    self.stream.flush()
+                except OSError:
+                    pass
+
+    def close(self):
+        with self.lock:
+            if self.stream is not None:
+                self.stream.close()
+                self.stream = None
 
 
 def register_browser(payload):
@@ -64,8 +172,11 @@ def require_fields(payload, allowed):
         raise Blocked("BAD_REQUEST")
 
 
-def main():
+def main(open_browser=False):
     init_data()
+    seen_browser = threading.Event()
+    ended = threading.Event()
+    cancelled_start = threading.Event()
     try:
         from .tool_provisioning import ToolProvisioner
         tool = ToolProvisioner(HOME)
@@ -107,11 +218,17 @@ def main():
             key=self.path[len(prefix):]
             if key in ASSETS:
                 path,mime=ASSETS[key]
-                return self.send((ROOT/"ui"/path).read_bytes(),mime)
+                self.send((ROOT/"ui"/path).read_bytes(),mime)
+                if not key:
+                    launch_proof.emit("document", self.headers.get("User-Agent", ""))
+                return
             if key=="guide":return self.send((ROOT/"docs"/"AI_AGENT_GUIDE.md").read_bytes(),"text/plain")
             if key=="api/locale":
                 user=read(locale).get("locale") if locale.is_file() else "vi"
-                return self.json({"locale":user if user in SAFE_LANGS else "vi","labels":locales})
+                self.json({"locale":user if user in SAFE_LANGS else "vi","labels":locales,
+                           **({"launch_proof": True} if launch_proof.enabled else {})})
+                seen_browser.set()
+                return
             if key=="api/updates":return self.json(updates.status())
             if key=="api/health":return self.json(doctor())
             if key=="api/toolbox":return self.json(toolbox.summary())
@@ -149,6 +266,13 @@ def main():
                     lang=payload["locale"]
                     if lang not in SAFE_LANGS:raise Blocked("LOCALE")
                     save(locale,{"locale":lang});return self.json({"locale":lang})
+                if key=="api/browser-ready" and launch_proof.enabled:
+                    fields = {"title_matches", "visible", "interactive"}
+                    require_fields(payload, fields)
+                    if not all(payload[k] is True for k in fields):
+                        raise Blocked("BAD_REQUEST")
+                    launch_proof.emit("ready", self.headers.get("User-Agent", ""), **payload)
+                    return self.json({"state": "READY"})
                 if key=="api/quit":
                     require_fields(payload,set())
                     if (updates.state["state"] in ("CHECKING","DOWNLOADING")
@@ -214,18 +338,43 @@ def main():
 
     server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
     host="127.0.0.1:"+str(server.server_port)
-    print("http://"+host+prefix,flush=True)
-    updates.start()
-    try:server.serve_forever()
+    url = "http://" + host + prefix
+    launch_proof = _BrowserProof(open_browser)
+
+    def bring_up_browser():
+        try:
+            accepted = _open_default_browser(url)
+        except (OSError, AttributeError, subprocess.SubprocessError):
+            accepted = False
+        launch_proof.emit("dispatch", accepted=accepted)
+        if (accepted and seen_browser.wait(18)) or seen_browser.is_set() or ended.is_set():
+            return
+        launch_proof.emit("fallback")
+        if not _local_fallback(url) and not seen_browser.is_set() and not ended.is_set():
+            cancelled_start.set()
+            server.shutdown()
+
+    try:
+        if not open_browser:
+            print(url, flush=True)
+        updates.start()
+        if open_browser:
+            threading.Thread(target=bring_up_browser, name="ast-open-browser", daemon=True).start()
+        server.serve_forever()
     except KeyboardInterrupt:
-        # Ctrl+C is not a request to install anything. Only the explicit Studio quit hands off.
         return 0
-    finally:server.server_close()
+    finally:
+        ended.set()
+        server.server_close()
+        launch_proof.close()
+    if cancelled_start.is_set():
+        return 2
     if updates.state["state"] == "REJECTED":
         return 0
     try:
         from .after_exit import schedule
         schedule()
     except Exception:
-        print("AST: update handoff deferred.",flush=True)
+        if not open_browser and sys.stdout is not None:
+            print("AST: update handoff deferred.", flush=True)
     return 0

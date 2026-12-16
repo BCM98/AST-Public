@@ -205,4 +205,14 @@ $('updates-download').onclick=()=>{
  const {version,sha256}=updates.release;
  refreshUpdates('download',{version,sha256,consent:true});
 };
-(async()=>{const setup=await get('api/locale');lang=setup.locale;maps=setup.labels;refreshUpdates();node=await get('api/tools');paint();await refreshCatalog();})().catch(()=>{});
+(async()=>{const setup=await get('api/locale');lang=setup.locale;maps=setup.labels;refreshUpdates();node=await get('api/tools');paint();await refreshCatalog();
+ if(setup.launch_proof===true){
+  function reportReady(){
+   if(document.visibilityState!=='visible')return;
+   document.removeEventListener('visibilitychange',reportReady);
+   post('api/browser-ready',{title_matches:document.title===t('app.title'),visible:true,interactive:!navigator.webdriver}).catch(()=>{});
+  }
+  document.addEventListener('visibilitychange',reportReady);
+  reportReady();
+ }
+})().catch(()=>{});

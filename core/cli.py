@@ -1,3 +1,4 @@
+import sys
 import argparse
 from .execute import *
 def init_data():
@@ -166,14 +167,21 @@ def main():
     for arg in 'tool query job input skill module workflow asset source checkpoint sha256 category'.split():ap.add_argument('--'+arg)
     ap.add_argument('--agent',default='OTHER_AGENTS');ap.add_argument('--limit',type=int,choices=range(1,101),default=20)
     ap.add_argument('--offset',type=int,default=0);ap.add_argument('--create',action='store_true');ap.add_argument('--execute',action='store_true');ap.add_argument('--confirm-link',action='store_true')
+    ap.add_argument('--open-browser', action=argparse.BooleanOptionalAction, default=False,
+                    help='UI only: open the default local browser')
+    a=ap.parse_args()
+    if a.open_browser and a.command != 'ui':
+        ap.error('--open-browser requires the ui command')
     try:
-        a=ap.parse_args()
-        if a.command=='ui':
+        if a.command == 'ui':
             from .ui import main as ui_main
-            return ui_main()
+            return ui_main(open_browser=a.open_browser)
         ans=dispatch(a)
         print(encoded(ans).decode())
         return 2 if any(isinstance(v,dict) and v.get('state') in ('FAILED','BLOCKED') for v in (ans if isinstance(ans,list) else [ans])) else 0
     except Exception as ex:
-        print(encoded({'state':'BLOCKED','error':str(ex)[:240],'id':key([type(ex).__name__,str(ex)])[:14]}).decode())
+        if a.open_browser:
+            raise
+        if sys.stdout is not None:
+            print(encoded({'state':'BLOCKED','error':str(ex)[:240],'id':key([type(ex).__name__,str(ex)])[:14]}).decode())
         return 2

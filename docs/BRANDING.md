@@ -29,3 +29,11 @@ Use Linux x86_64 with dpkg-deb for Windows packaging. The macOS packager uses
 hash-pinned Zig and vendor dependencies on Linux x86_64 or macOS. A build is
 not a native compatibility test. Re-test every new asset; signing, Apple
 notarization and signed automatic updating remain separate release gates.
+
+## Launch the packaged Studio
+
+The Windows Start shortcut and the macOS app icon open the default browser
+after the local Studio listener is ready. Windows also opens the Studio when
+AST-Preview.cmd is launched without arguments. For automation or manual launch,
+the explicit UI command (ui or ui --no-open-browser) still prints the address
+without starting a browser. Use the loopback address only on the same device.
