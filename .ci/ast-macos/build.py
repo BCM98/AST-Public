@@ -124,13 +124,34 @@ def build(repo, assets, output, arch):
                 add(res + "app/" + f.name, archive.extractfile(f).read())
     verify(len(files) == 73 and files[res+"app/VERSION"][0].strip().decode() == VERSION, "Wrong AST source")
     add(base+"Info.plist", plistlib.dumps(dict(
-        CFBundleDisplayName="AST Studio", CFBundleName="AST", CFBundleExecutable="AST",
+        CFBundleDisplayName="AST Studio", CFBundleName="AST", CFBundleExecutable="AST", CFBundleIconFile="AST.icns",
         CFBundleIdentifier="io.github.bcm98.ast.preview", CFBundleInfoDictionaryVersion="6.0",
         CFBundlePackageType="APPL", CFBundleShortVersionString="1.2.0", CFBundleVersion="120.2",
         LSMinimumSystemVersion="12.0", LSUIElement=True,
         NSHumanReadableCopyright="AST Preview | Apache-2.0; third-party software under separate terms.")))
     add(base+"MacOS/AST", compile_launcher(arch, assets), True)
     add(res+"start.py", (RECIPE/"start.py").read_bytes())
+    icon = (RECIPE / "AST.icns").read_bytes()
+    verify(icon[:4] == b"icns" and len(icon) == int.from_bytes(icon[4:8], "big"), "Invalid icon")
+    verify(digest(icon) == "e6618e8beef9b5a04316c82b708f426acc9b54a9583207556cbe6b48d5cb8a1e", "Unexpected icon")
+    add(res + "AST.icns", icon)
+    mark = (RECIPE / "AST.svg").read_bytes()
+    verify(digest(mark) == "983cf4f1e459d5f754349da7443efffa70152d97dd2ec0d0e44086bee1a7abb8", "Unexpected logo")
+    svg = mark.decode("utf8")
+    svg = svg[svg.index("<svg"):].strip()
+    page = files[res+"app/ui/index.html"][0].decode("utf8")
+    verify(page.count("<header><div><h1") == 1, "Unknown header")
+    page = page.replace("<header><div><h1", '<header><div><span class="ast-logo" aria-hidden="true">' + svg + '</span><h1')
+    style = files[res+"app/ui/style.css"][0].decode("utf8") + """
+header>div{display:grid;grid-template-columns:4rem 1fr;column-gap:.86rem;flex:1 1 auto}
+.ast-logo{display:block;grid-row:1/3;align-self:center;width:4rem;height:4rem}
+.ast-logo svg{width:100%;height:100%;display:block}
+header h1{line-height:1.1;letter-spacing:-.025em;font-size:2.15rem}
+header>div>p{font-size:.94rem;line-height:1.4;margin:.18rem 0 0;color:#b4c9d9}
+@media(max-width:670px){header{align-items:flex-start;flex-wrap:wrap}header h1{font-size:1.85rem}}
+"""
+    add(res+"studio.html", page.encode("utf8"))
+    add(res+"studio.css", style.encode("utf8"))
     python, pillow, psutil = DEPS[arch]
     with tarfile.open(fileobj=fetch(python, assets), mode="r:gz") as runtime:
         for f in runtime:

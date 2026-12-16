@@ -31,6 +31,12 @@ class Browser:
 
 def start():
     os.umask(0o077)
+    if GUI or sys.argv[1:] == ["ui"]:
+        sys.path.insert(0, str(APP.parent))
+        from core.ui import ASSETS
+        # Only two fixed, bundled presentation files differ from the source.
+        ASSETS[""] = (str(APP.parent.parent / "studio.html"), "text/html")
+        ASSETS["style.css"] = (str(APP.parent.parent / "studio.css"), "text/css")
     if not GUI:
         runpy.run_path(str(APP), run_name="__main__")
         return

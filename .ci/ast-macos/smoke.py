@@ -14,10 +14,10 @@ import zipfile
 from build import VERSION, build, digest, verify
 
 HASHES = {
-    "arm64": ("7f9a9f9a0985cf267133d9da5c651b7ff9bd65aaa1cbcc7f0e2032139c6cbf62",
-              "71c3c62c5d1d9b94620190c082e9f5ab0a064e519174f76ff18ce1c0a06dd6a9"),
-    "x86_64": ("717cde07c2b7f2ecd45500c025534794f9ab9af767b998fdba5384daf1784d21",
-               "fc1fd76f9f609de5a67989cd3db66c3e41a187fd20bb505a849e0d8e880c0013")
+    "arm64": ("42f4b3923e5f0905536f56d8cc13e76929ef1919f301c753fde9315da6f4906f",
+              "615916967860c93bca8ca3e2662f05362bca910d5e6bc6671920630a4aed6dda"),
+    "x86_64": ("6f5602df860e5bcc835d6513675814926097cfb4fa7c7ea3938ba8f20dd19408",
+              "c274155292982ba2b115c43d7021e64c055d155239e873dfc9500b64a6900ac7")
 }
 
 
@@ -40,7 +40,9 @@ def session(cmd, env, root):
                 return json.loads(body) if path.startswith("api/") else body
             finally:
                 client.close()
-        verify(b'id="quit"' in request(""), "No quit control")
+        page = request("")
+        verify(b'id="quit"' in page and b'ast-logo' in page and b'<svg' in page, "Missing controls or logo")
+        verify(b"ast-logo" in request("style.css"), "No icon CSS")
         verify(b"api/quit" in request("app.js"), "No UI script")
         health = request("api/health")
         verify(health["version"] == VERSION and not health["external_agent_authorized"], "Bad health")
@@ -93,13 +95,16 @@ def smoke(package, arch, root, native=True):
         verify(digest((unpacked/path).read_bytes()) == sha, "Unpack changed a file")
     print("IDENTICAL FULL CONTENTS:", exact, "IDENTICAL SOURCE/RUNTIME: yes")
     plist = plistlib.loads((bundle/"Info.plist").read_bytes())
+    icon = bundle / "Resources" / plist["CFBundleIconFile"]
+    verify(icon.read_bytes()[:4] == b"icns", "Missing icon")
     launcher = bundle / "MacOS" / plist["CFBundleExecutable"]
     python = bundle / "Resources/python/bin/python3.12"
     verify(os.access(launcher,os.X_OK) and os.access(python,os.X_OK), "Not executable")
     if native:
         subprocess.run(["/usr/bin/plutil","-lint",str(bundle/"Info.plist")],check=True)
+        subprocess.run(["/usr/bin/iconutil","-c","iconset",str(icon),"-o",str(root/"test.iconset")], check=True)
         for binary in [launcher,python]:
-            subprocess.run(["/usr/bin/lipo","-verify_arch",arch,str(binary)],check=True)
+            verify(subprocess.check_output(["/usr/bin/lipo","-archs",str(binary)]).decode().strip()==arch, "Wrong CPU")
         cmd = [str(launcher)]
     else:
         cmd = [sys.executable,"-I","-B","-X","utf8",str(bundle/"Resources/start.py")]
