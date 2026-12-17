@@ -77,6 +77,11 @@ const listRows=()=> sourceRows().filter(row=>{
  return (scope==='all'||row.workflows.includes(scope))&&(!$('tools-missing').checked||row.state==='MISSING');
 });
 const autoRow=row=>catalog?.auto_install_supported===true&&row.state==='MISSING'&&row.mode==='AUTO_INSTALLABLE';
+function requiredTools(){
+ const activeTools=new Set((catalog?.workflows||[]).filter(w=>w.active).flatMap(w=>w.tools));
+ return (catalog?.rows||[]).filter(row=>
+  (row.id==='node'||row.id==='rg')&&activeTools.has(row.id)&&autoRow(row));
+}
 function cell(row,content){
  const c=document.createElement('td');typeof content==='string' ? c.textContent=content : c.append(content);
  row.append(c);
@@ -114,8 +119,13 @@ function paintCatalog(){
  const ready=(catalog?.workflows||[]).filter(x=>x.active&&x.ready&&(!profile||x.id===profile.id)).map(x=>x.id);
  $('toolbox-readiness').textContent=ready.length?t('toolbox.ready',{workflows:ready.join(', ')}):t('toolbox.notReady');
  $('catalog-count').textContent=t('toolbox.count',{seen:String(rows.length),total:String(sourceRows().length)});
+ const needed=requiredTools();
+ $('review-required-tools').disabled=batchBusy||!!batch||pending||loadingCatalog||!needed.length;
+ $('toolbox-required-note').textContent=!catalog?'':catalog.auto_install_supported!==true?
+  t('toolbox.requiredUnsupported'):needed.length?
+  t('toolbox.requiredPlan',{tools:needed.map(row=>row.name).join(', ')}):t('toolbox.noRequired');
  $('select-all-tools').disabled=batchBusy||!rows.some(autoRow);
- $('review-tools').disabled=batchBusy||!selections.size;
+ $('review-tools').disabled=batchBusy||!!batch||pending||loadingCatalog||!selections.size;
  $('refresh-tools').disabled=batchBusy||loadingCatalog;
  const state=batchResult?.state;
  $('toolbox-status').textContent=batchBusy?t('toolbox.working'):state?t('toolbox.result.'+state):'';
@@ -133,20 +143,28 @@ $('select-all-tools').onclick=()=>{
  selections.clear();listRows().filter(autoRow).forEach(x=>selections.add(x.id));paintCatalog();
 };
 $('refresh-tools').onclick=refreshCatalog;
-$('review-tools').onclick=async()=>{
- if(batchBusy||!selections.size)return;
+async function reviewToolBatch(ids){
+ if(batchBusy||batch||pending||loadingCatalog||!ids.length)return;
  batchBusy=true;batchResult=null;paintCatalog();
  try{
-  const plan=await post('api/toolbox-offer',{tools:[...selections]});
-  if(plan.state!=='CONSENT_REQUIRED'||!plan.nonce)throw Error();
-  batch=plan;
+  const plan=await post('api/toolbox-offer',{tools:ids});
+  if(plan.state!=='CONSENT_REQUIRED'||!plan.nonce||plan.items?.length!==ids.length||
+     ids.some(id=>!plan.items.some(item=>item.tool===id))||
+     !plan.items.every(item=>item.version&&Number.isSafeInteger(item.bytes)&&item.bytes>0&&
+      /^[a-f0-9]{64}$/.test(item.sha256)&&item.url?.startsWith('https://')))throw Error();
   $('toolbox-offer-items').replaceChildren(...plan.items.map(x=>{
-   const li=document.createElement('li');li.textContent=x.tool+' · '+t('toolbox.offerDetails',{version:x.version,bytes:String(x.bytes),sha:x.sha256})+' · '+x.url;return li;
+   const li=document.createElement('li');
+   const name=catalog.rows.find(row=>row.id===x.tool)?.name||x.tool;
+   li.textContent=name+' · '+t('toolbox.offerDetails',{version:x.version,bytes:String(x.bytes),sha:x.sha256})+' · '+x.url;
+   return li;
   }));
+  batch=plan;
   $('toolbox-dialog').showModal();$('toolbox-decline').focus();
- }catch{batchResult={state:'FAILED'};}
+ }catch{batch=null;batchResult={state:'FAILED'};}
  batchBusy=false;paintCatalog();
-};
+}
+$('review-required-tools').onclick=()=>reviewToolBatch(requiredTools().map(row=>row.id));
+$('review-tools').onclick=()=>reviewToolBatch([...selections]);
 function declineBatch(){
  const nonce=batch?.nonce;batch=null;
  if(nonce)post('api/toolbox-decline',{nonce}).catch(()=>{});

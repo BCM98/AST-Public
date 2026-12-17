@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import http.client
 import json
 import os
 from pathlib import Path
@@ -22,6 +23,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
 from zipfile import BadZipFile, ZipFile
@@ -317,14 +319,14 @@ class ToolProvisioner:
             return self._result(tool, 'FAILED', 'PROBE_OR_CONFIG_FAILED')
 
     def offer(self, tool):
-        status = self.status(tool)
-        if status['state'] in ('READY', 'UNSUPPORTED') or status['reason'] == 'UNKNOWN_TOOL':
-            return {**status, 'requires_consent': False}
-        if tool not in PINS:
-            return {**status, 'reason': 'MANUAL_LINK_ONLY', 'requires_consent': False}
-        if not self._windows_x64():
-            return self._result(tool, 'UNSUPPORTED', 'AUTOMATIC_WINDOWS_X64_ONLY', requires_consent=False)
         with self._guard:
+            status = self.status(tool)
+            if status['state'] in ('READY', 'UNSUPPORTED') or status['reason'] == 'UNKNOWN_TOOL':
+                return {**status, 'requires_consent': False}
+            if tool not in PINS:
+                return {**status, 'reason': 'MANUAL_LINK_ONLY', 'requires_consent': False}
+            if not self._windows_x64():
+                return self._result(tool, 'UNSUPPORTED', 'AUTOMATIC_WINDOWS_X64_ONLY', requires_consent=False)
             pin = PINS[tool]
             now = time.monotonic()
             self._offers = {k:v for k,v in self._offers.items() if v[1] > now }
@@ -372,7 +374,20 @@ class ToolProvisioner:
             temp = Path(stage)
             payload = temp/'download'
             assembled = temp/'payload'; assembled.mkdir()
-            self._download(pin, payload)
+            try:
+                self._download(pin, payload)
+            except urllib.error.HTTPError as error:
+                if error.code in (408, 500, 502, 503, 504):
+                    raise ProvisionError('DOWNLOAD_TRANSIENT') from None
+                raise ProvisionError('DOWNLOAD_HTTP') from None
+            except urllib.error.URLError as error:
+                if isinstance(error.reason, ssl.SSLError):
+                    raise ProvisionError('DOWNLOAD_TLS') from None
+                raise ProvisionError('DOWNLOAD_TRANSIENT') from None
+            except ssl.SSLError:
+                raise ProvisionError('DOWNLOAD_TLS') from None
+            except (TimeoutError, ConnectionError, http.client.IncompleteRead):
+                raise ProvisionError('DOWNLOAD_TRANSIENT') from None
             # Kiểm lại dữ liệu trên đĩa, kể cả khi transport thay đổi trong tương lai.
             amount = payload.stat().st_size
             if amount > pin['max_bytes'] or pin['bytes'] and amount != pin['bytes']:
@@ -395,29 +410,90 @@ class ToolProvisioner:
                 raise
         return self._result(tool, 'READY', 'PROBE_OK', **linked, origin='vendor')
 
-    def install(self, tool, nonce=None, *, consent=False):
-        # Nhánh từ chối chỉ thao tác RAM; không đọc config/đĩa, chạy probe hay kết nối mạng.
-        if consent is not True:
-            if _regulated_identifier(tool):
-                with self._guard:
-                    self._offers.pop(tool, None)
-            return self._result(tool, 'DECLINED', 'NO_CONSENT')
+    @staticmethod
+    def _matches_nonce(offer, nonce):
+        return (offer is not None and isinstance(nonce, str) and len(nonce) == 43
+                and nonce.isascii() and hmac.compare_digest(offer[0], nonce))
+
+    @classmethod
+    def _valid_offer(cls, offer, nonce, pin, now):
+        return (cls._matches_nonce(offer, nonce) and offer[1] > now
+                and offer[2:] == (pin['version'], pin['sha256']))
+
+    def _install_result(self, tool, pin):
         try:
-            tool = self._tool(tool)
-            if not self._windows_x64() or tool not in PINS:
-                return self._result(tool, 'UNSUPPORTED', 'AUTOMATIC_WINDOWS_X64_ONLY')
-            with self._guard:
-                offer = self._offers.get(tool)
-                pin = PINS[tool]
-                if (not offer or not isinstance(nonce, str) or len(nonce) != 43 or not nonce.isascii() or not hmac.compare_digest(offer[0], nonce)
-                        or offer[1] <= time.monotonic() or offer[2:] != (pin['version'], pin['sha256'])):
-                    return self._result(tool, 'FAILED', 'OFFER_INVALID')
-                del self._offers[tool]
-                return self._install_enabled(tool, pin)
+            return self._install_enabled(tool, pin)
         except ProvisionError as error:
             return self._result(tool, 'FAILED', str(error))
         except (OSError, ValueError, TypeError, subprocess.SubprocessError, BadZipFile):
             return self._result(tool, 'FAILED', 'DOWNLOAD_OR_INSTALL_FAILED')
+
+    def install(self, tool, nonce=None, *, consent=False):
+        # Declining affects only the exact pending nonce and does not touch disk or the network.
+        if consent is not True:
+            if _regulated_identifier(tool):
+                with self._guard:
+                    if self._matches_nonce(self._offers.get(tool), nonce):
+                        del self._offers[tool]
+            return self._result(tool, 'DECLINED', 'NO_CONSENT')
+        try:
+            tool = self._tool(tool)
+        except ProvisionError as error:
+            return self._result(tool, 'FAILED', str(error))
+        if not self._windows_x64() or tool not in PINS:
+            return self._result(tool, 'UNSUPPORTED', 'AUTOMATIC_WINDOWS_X64_ONLY')
+        with self._guard:
+            pin = PINS[tool]
+            if not self._valid_offer(self._offers.get(tool), nonce, pin, time.monotonic()):
+                return self._result(tool, 'FAILED', 'OFFER_INVALID')
+            del self._offers[tool]
+            return self._install_result(tool, pin)
+
+    def install_batch(self, items, *, consent=False):
+        """Consume the whole reviewed selection at confirmation, not after each download."""
+        if (not isinstance(items, list) or not 1 <= len(items) <= len(PINS)
+                or any(not isinstance(item, dict) or not _regulated_identifier(item.get('tool'))
+                       or item['tool'] not in PINS for item in items)
+                or len({item['tool'] for item in items}) != len(items)):
+            raise ProvisionError('TOOL_SELECTION')
+        if consent is not True:
+            return [self.install(item['tool'], item.get('nonce'), consent=False) for item in items]
+        if not self._windows_x64():
+            raise ProvisionError('AUTOMATIC_WINDOWS_X64_ONLY')
+        with self._guard:
+            now = time.monotonic()
+            approved = []
+            for item in items:
+                tool = item['tool']
+                pin = dict(PINS[tool])
+                if not self._valid_offer(self._offers.get(tool), item.get('nonce'), pin, now):
+                    raise ProvisionError('OFFER_INVALID')
+                approved.append((tool, pin))
+            # Validate everything before consuming any grant or doing any installation.
+            for tool, _ in approved:
+                del self._offers[tool]
+            results = []
+            for tool, pin in approved:
+                status = self.status(tool)
+                if status['state'] == 'READY':
+                    results.append({**status, 'reason':'ALREADY_READY'})
+                elif status['state'] == 'MISSING':
+                    results.append(self._install_result(tool, pin))
+                else:
+                    results.append(self._result(tool, 'FAILED', 'SELECTION_CHANGED'))
+            # Retry only a still-missing tool with a transient transport failure.
+            # A validated sibling is never fetched again; a hash or other validation failure is final.
+            for i, (tool, pin) in enumerate(approved):
+                if results[i].get('reason') != 'DOWNLOAD_TRANSIENT':
+                    continue
+                status = self.status(tool)
+                if status['state'] == 'MISSING':
+                    results[i] = self._install_result(tool, pin)
+                elif status['state'] == 'READY':
+                    results[i] = {**status, 'reason':'ALREADY_READY'}
+                else:
+                    results[i] = self._result(tool, 'FAILED', 'SELECTION_CHANGED')
+            return results
 
     def link(self, tool, path, *, confirmed=False):
         if confirmed is not True:

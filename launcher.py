@@ -6,11 +6,12 @@ root = Path(__file__).resolve().parent
 sys.path.insert(0, str(root))
 
 
-def _show_startup_error():
+def _show_startup_error(text=None):
     # This fallback deliberately imports only stdlib, so missing app dependencies
     # and workspace failures still show a local warning from Windows pythonw.
-    text = ("Không thể khởi động AST Studio. Kiểm tra quyền ghi thư mục dữ liệu AST. "
-            "Dùng lệnh doctor hoặc ui để kiểm tra.")
+    if text is None:
+        text = ("Không thể khởi động AST Studio. Kiểm tra quyền ghi thư mục dữ liệu AST. "
+                "Dùng lệnh doctor hoặc ui để kiểm tra.")
     try:
         if sys.platform == "win32":
             from ctypes import windll
@@ -28,13 +29,32 @@ def _show_startup_error():
             print(text, file=sys.stderr, flush=True)
 
 
-if __name__ == "__main__":
-    desktop = len(sys.argv) > 1 and sys.argv[1] == "ui" and "--open-browser" in sys.argv[2:]
+def _run(desktop):
     try:
         from core.cli import main
         from core.after_exit import app_session
-        with app_session():
-            code = main()
+    except ModuleNotFoundError as error:
+        package = {"PIL": "Pillow", "psutil": "psutil"}.get(error.name)
+        if package is None:
+            raise
+        message = (
+            f"AST thiếu gói {package}. Nếu chạy từ mã nguồn, dùng Python 3.12 trong "
+            "môi trường riêng và chạy python -m pip install -r requirements.txt. "
+            "Nếu dùng bộ cài, kiểm SHA-256 và cài lại đúng gói AST."
+        )
+        if desktop:
+            _show_startup_error(message)
+        elif sys.stderr is not None:
+            print(message, file=sys.stderr)
+        return 2
+    with app_session():
+        return main()
+
+
+if __name__ == "__main__":
+    desktop = len(sys.argv) > 1 and sys.argv[1] == "ui" and "--open-browser" in sys.argv[2:]
+    try:
+        code = _run(desktop)
     except Exception:
         if not desktop:
             raise

@@ -22,6 +22,7 @@ core/updates.py
 core/win_gate.py
 core/win_verify.py
 docs/AI_AGENT_GUIDE.md
+docs/DEPENDENCIES.md
 docs/INTRODUCTION.en.md
 docs/INTRODUCTION.vi.md
 docs/INTRODUCTION.zh-Hans.md
@@ -56,8 +57,13 @@ skills/ast-rig/SKILL.md
 skills/ast-routes/SKILL.md
 skills/ast-symbols/SKILL.md
 skills/ast-variants/SKILL.md
+tests/test_bootstrap.py
+tests/test_catalog_cli.py
+tests/test_studio.py
+tests/test_studio_ui.cjs
 tests/test_tool_provisioning.py
 tests/test_toolbox.py
+tests/test_toolbox_flow.py
 tests/test_updates.py
 tests/test_workflows.py
 ui/app.js

@@ -9,6 +9,7 @@ from importlib.metadata import PackageNotFoundError, version
 from .base import ROOT, Blocked, read
 from .cli import doctor, self_test
 from .execute import three_root
+from .tool_provisioning import ProvisionError
 
 LANGS = {"vi", "en", "zh-Hans"}
 INSTALLABLE = {"node", "rg"}  # Must also have a fixed Windows x64 vendor pin.
@@ -130,22 +131,22 @@ class Toolbox:
                 self._invalidate()
                 raise Blocked("OFFER_INVALID")
             self.plan = None  # replay protection before any external side effects
-            results = []
-            for item in plan["items"]:
-                # Enforce the reviewed exact tools only. A successful tool is retained if a sibling fails.
-                if self.tool.status(item["tool"])["state"] != "MISSING":
+            try:
+                outcomes = self.tool.install_batch(plan["items"], consent=True)
+            except ProvisionError as error:
+                for item in plan["items"]:
                     self.tool.install(item["tool"], item["nonce"], consent=False)
-                    result = {"tool": item["tool"], "state": "FAILED", "reason": "SELECTION_CHANGED"}
-                else:
-                    result = self.tool.install(item["tool"], item["nonce"], consent=True)
-                results.append({k: result[k] for k in ("tool", "state", "reason", "version") if k in result})
+                raise Blocked(str(error)) from None
+            results = [{k: result[k] for k in ("tool", "state", "reason", "version") if k in result}
+                       for result in outcomes]
 
-            installed = {row["tool"] for row in results if row["state"] == "READY"}
+            ready = {row["tool"] for row in results if row["state"] == "READY"}
+            installed = any(row["state"] == "READY" and row.get("reason") != "ALREADY_READY" for row in results)
             smoke = {}
             verified_before = self.health()
             for wf in self.workflows:
                 id = wf["id"]
-                if (installed.intersection(wf["tools"]) and verified_before["workflows"].get(id) == "AVAILABLE"):
+                if (ready.intersection(wf["tools"]) and verified_before["workflows"].get(id) == "AVAILABLE"):
                     try:
                         out = self.smoke(id)
                         smoke[id] = {"state": out["state"], "verified": out.get("verified", 0),
@@ -153,6 +154,9 @@ class Toolbox:
                     except Exception:
                         smoke[id] = {"state": "SELF_TEST_FAILED", "verified": 0}
             verified_after = self.health()
-            state = "INSTALLED" if len(installed) == len(results) else ("PARTIAL" if installed else "FAILED")
+            if len(ready) == len(results):
+                state = "INSTALLED" if installed else "ALREADY_READY"
+            else:
+                state = "PARTIAL" if ready else "FAILED"
             return {"state": state, "tools": results, "self_tests": smoke, "workflows_ready": verified_after["agent_ready"],
                     "external_agent_authorized": False}

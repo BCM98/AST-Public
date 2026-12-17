@@ -20,6 +20,8 @@ class MockTools:
     def status(self,tool):return {"state":"MISSING" if tool in self.missing else "READY"}
     def offer(self,tool):
         return {"tool":tool,"state":"CONSENT_REQUIRED","nonce":"fixture:"+tool,"expires_in":20,**PINS[tool]}
+    def install_batch(self, items, *, consent):
+        return [self.install(item["tool"], item["nonce"], consent=consent) for item in items]
     def install(self,tool,nonce,*,consent):
         self.calls.append((tool,nonce,consent))
         if consent and tool=="node":

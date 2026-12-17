@@ -55,11 +55,11 @@ Bản xem trước 1.2 hiển thị **40 mục chính**; bật **Xem 47 dòng da
 | `WF-ANIMATION` | GLB → kiểm clip và lấy mẫu chuyển động xương | Không tạo animation, mô phỏng hoặc duyệt chuyển động |
 | `WF-GAMEPLAY` | Tệp C# → tìm định danh và dòng có khớp bằng Ripgrep | Không sửa, biên dịch, quét toàn dự án hoặc chạy Unity |
 
-Python 3.12 với Pillow/psutil cho bản nguồn này; ba luồng GLB cần Node.js ≥22 và Three.js r187 đi kèm; tra ký hiệu C# cần Ripgrep ≥15.2.0. Trên Windows x64, AST chỉ đưa ra hai gói tùy chọn qua mục Cài đặt: Node.js 26.15.0 và Ripgrep 15.2.0, chỉ tải sau khi duyệt đúng danh sách. Trên hệ khác, dùng bản cục bộ phù hợp và liên kết bằng CLI với xác nhận. Windows native của 1.2 chưa chạy. Giao diện cục bộ dùng tiếng Việt, English và 简体中文.
+Python 3.12, Pillow, psutil và Three.js tạo phần nền. Ba luồng GLB cần Node.js ≥22; tra ký hiệu C# cần Ripgrep ≥15.2.0. [Bảng phụ thuộc theo hệ điều hành](docs/DEPENDENCIES.md) tách bộ đã đóng gói, công cụ tải sau khi duyệt và công cụ phải tự cài. Studio dùng tiếng Việt, English và 简体中文.
 
 ## Thử một tác vụ nhỏ
 
-Với bản nguồn đã xác minh, dùng môi trường Python riêng. Trước khi tải phụ thuộc, xem `requirements.txt` và chọn cách cài phù hợp. `AST_HOME`, nếu đặt, là đường dẫn tuyệt đối có quyền ghi nằm ngoài mã nguồn. Không cần tải công cụ nặng để thử kiểm ảnh.
+Với bản nguồn đã xác minh, [chuẩn bị Python 3.12 riêng và cài các gói trong `requirements.txt`](docs/DEPENDENCIES.md#chạy-từ-mã-nguồn) trước khi chạy lệnh dưới đây. `AST_HOME`, nếu đặt, là đường dẫn tuyệt đối có quyền ghi nằm ngoài mã nguồn. Kiểm ảnh không cần Node.js hoặc Ripgrep.
 
 ```sh
 python -I -B -X utf8 launcher.py version
@@ -69,7 +69,7 @@ python -I -B -X utf8 launcher.py self-test --workflow WF-IMAGE
 python -I -B -X utf8 launcher.py ui
 ```
 
-Mở địa chỉ cục bộ được in trên cùng máy; không chia sẻ URL phiên hoặc mở UI ra Internet. Chọn mẫu hoặc bản sao tài nguyên được phép dùng. Khi thiếu công cụ, đọc công dụng, luồng cần nó và nguồn chính thức trước khi quyết định tải. **Cài tất cả**, nếu được bản dùng hỗ trợ, chỉ áp dụng cho các mục được liệt kê rõ và có gói đã xác minh trên nền tảng đó. Những mục cài tay hoặc không được hỗ trợ vẫn báo riêng. Chỉ hiện **“Sẵn sàng cho tác nhân AI”** đối với luồng đã tự kiểm chạy thật và xác minh đầu ra.
+Mở địa chỉ cục bộ được in trên cùng máy; không chia sẻ URL phiên hoặc mở UI ra Internet. Chọn mẫu hoặc bản sao tài nguyên được phép dùng. Khi thiếu công cụ, đọc công dụng, luồng cần nó và nguồn chính thức trước khi quyết định tải. Trên Windows x64, thao tác cài theo nhóm chỉ yêu cầu duyệt một lần cho đúng danh sách gói đã hiển thị; không tự tải khi mở ứng dụng. Mục cài tay hoặc không hỗ trợ vẫn báo riêng. Chỉ hiện **“Sẵn sàng cho tác nhân AI”** đối với luồng đã tự kiểm chạy thật và xác minh đầu ra.
 
 `REVIEW_REQUIRED` là cần người xem kết quả, không phải duyệt mỹ thuật. Công bố kiểm thử, bộ cài, nền tảng và tiết kiệm hạn mức chỉ theo bằng chứng của từng bản. Xem [giấy phép](LICENSE) và [thông báo bên thứ ba](THIRD_PARTY_NOTICES.md). AST và XCE là hai sản phẩm độc lập.
 
