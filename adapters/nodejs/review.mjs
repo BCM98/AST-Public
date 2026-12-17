@@ -95,24 +95,82 @@ gltf.scene.traverse(o=>{
 ensure(meshes>0 && Number.isInteger(triangles) && triangles>0,'Không có hình học');
 if(['rig','clip'].includes(mode))ensure(rawSkinnedVertices>0 && skinned>0 && bones.size>0 && maxWeightDrift<.01,'Thiếu rig');
 const mixer=new THREE.AnimationMixer(gltf.scene);
+const sceneBones=[], boneParents=new Set();
+gltf.scene.traverse(o=>{
+ if(!o.isBone)return;
+ sceneBones.push(o);
+ for(let parent=o;parent;parent=parent.parent)boneParents.add(parent);
+});
+function poseAt(time){
+ mixer.setTime(time);gltf.scene.updateMatrixWorld(true);
+ for(const bone of sceneBones)ensure(bone.matrixWorld.elements.every(Number.isFinite),'Pose không hữu hạn');
+}
+function motionTimes(tracks){
+ const samples=new Set();
+ for(const track of tracks){
+  const {nodeName,propertyName}=THREE.PropertyBinding.parseTrackName(track.name);
+  if(!['position','quaternion','scale'].includes(propertyName) ||
+     !boneParents.has(THREE.PropertyBinding.findNode(gltf.scene,nodeName)))continue;
+  const cubic=track.createInterpolant.isInterpolantFactoryMethodGLTFCubicSpline===true;
+  const stride=track.getValueSize(), width=cubic?stride/3:stride;
+  const {times,values}=track;
+  for(let i=1;i<times.length;i++){
+   const before=(i-1)*stride, after=i*stride, valueOffset=cubic?width:0;
+   let varies=false;
+   for(let k=0;k<width;k++){
+    if(values[before+valueOffset+k]!==values[after+valueOffset+k] ||
+       (cubic&&(values[before+2*width+k]!==0 || values[after+k]!==0))){
+     varies=true;
+     break;
+    }
+   }
+   if(!varies)continue;
+   const t0=times[i-1], t1=times[i];
+   samples.add(t0);samples.add(t1);
+   // Equal endpoint values do not imply a constant glTF spline.
+   // For a cubic segment, check two interior times as well as both keys.
+   if(cubic){
+    samples.add(t0+(t1-t0)/3);
+    samples.add(t0+2*(t1-t0)/3);
+   }else if(track.getInterpolation()!==THREE.InterpolateDiscrete){
+    samples.add(t0+(t1-t0)/2);
+   }
+  }
+ }
+ return [...samples].sort((a,b)=>a-b);
+}
 let moving=0,expressions=0;
 const clips=gltf.animations.map(clip=>{
- ensure(clip.duration>0 && clip.tracks.length && clip.validate(),'Clip hỏng');
- const action=mixer.clipAction(clip); action.play();
- mixer.setTime(0);gltf.scene.updateMatrixWorld(true);
- const pose=[];gltf.scene.traverse(o=>{if(o.isBone)pose.push(o.matrixWorld.clone())});
- mixer.setTime(clip.duration*.37);gltf.scene.updateMatrixWorld(true);
- let k=0,changed=false;
- gltf.scene.traverse(o=>{if(o.isBone){ensure(o.matrixWorld.elements.every(Number.isFinite),'Pose không hữu hạn'); if(!pose[k++].equals(o.matrixWorld))changed=true}});
+ ensure(Number.isFinite(clip.duration) && clip.duration>0 && clip.tracks.length && clip.validate(),'Clip hỏng');
  let morph=false;
  for(const track of clip.tracks){
-   ensure(track.values.every(Number.isFinite) && track.times.every(Number.isFinite),'Dữ liệu clip lỗi');
+   ensure(track.values.every(Number.isFinite) &&
+          track.times.every((value,i,times)=>Number.isFinite(value) && value>=0 && (i===0 || value>times[i-1])),
+          'Dữ liệu clip lỗi');
    if(!track.name.includes('morphTargetInfluences'))continue;
    const channels=track.getValueSize();
    morph=track.values.some((v,i)=>Math.abs(v-track.values[i%channels])>1e-5)||morph;
  }
+ const action=mixer.clipAction(clip);
+ // The last key is a real pose, not the first pose of a repeated loop.
+ action.setLoop(THREE.LoopOnce,0);
+ action.clampWhenFinished=true;
+ action.play();
+ let changed=false;
+ try{
+   poseAt(0);
+   const initial=sceneBones.map(bone=>bone.matrixWorld.clone());
+   for(const sample of motionTimes(clip.tracks)){
+     if(sample===0)continue;
+     poseAt(sample);
+     if(sceneBones.some((bone,i)=>!initial[i].equals(bone.matrixWorld))){
+      changed=true;
+      break;
+     }
+   }
+ }finally{action.stop()}
  if(morph)expressions++;
- action.stop();if(changed)moving++;
+ if(changed)moving++;
  return {name:clip.name,seconds:clip.duration,tracks:clip.tracks.length,changed,morph};
 });
 if(mode==='clip')ensure(clips.length>0 && moving>0,'Không có chuyển động');

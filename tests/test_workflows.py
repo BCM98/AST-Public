@@ -59,6 +59,63 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(len(data["materials"]),2)
         self.assertEqual(data["three"],"187")
 
+    @unittest.skipUnless(shutil.which("node"),"Requires an existing compatible Node application")
+    def test_animation_samples_late_keys_endpoints_and_spline_segments(self):
+        import struct
+
+        # Reuse only the sample's rig/mesh; create deterministic animation tracks.
+        original=(ROOT/"samples"/"rig.glb").read_bytes()
+        json_end=20+struct.unpack_from("<I",original,12)[0]
+        cases=[
+            ("late_linear","LINEAR",(0,.85,.9,1),(0,0,1,0),1,True),
+            ("last_step","STEP",(0,1),(0,1),1,True),
+            # Each spline key stores in tangent, value, and out tangent.
+            ("late_spline","CUBICSPLINE",(0,.8,1),(0,0,0, 0,0,6, -6,0,0),1,True),
+            ("static","LINEAR",(0,.85,1),(0,0,0),1,False),
+            ("mesh_only","LINEAR",(0,.85,1),(0,0,1),0,False),
+        ]
+        self.home.mkdir()
+        for name,interpolation,times,xs,target,moving in cases:
+            with self.subTest(name=name):
+                gltf=json.loads(original[20:json_end])
+                binary=bytearray(original[json_end+8:])
+
+                def append_accessor(values,kind,width,**extra):
+                    offset=len(binary)
+                    binary.extend(struct.pack("<"+"f"*len(values),*values))
+                    view=len(gltf["bufferViews"])
+                    gltf["bufferViews"].append({"buffer":0,"byteOffset":offset,
+                                                "byteLength":len(binary)-offset})
+                    gltf["accessors"].append({"bufferView":view,"componentType":5126,
+                                              "count":len(values)//width,"type":kind,**extra})
+                    return len(gltf["accessors"])-1
+
+                time_key=append_accessor(times,"SCALAR",1,min=[0],max=[1])
+                pose_key=append_accessor([v for x in xs for v in (x,0,0)],"VEC3",3)
+                gltf["buffers"][0]["byteLength"]=len(binary)
+                gltf["animations"]=[{"name":name,
+                    "samplers":[{"input":time_key,"output":pose_key,"interpolation":interpolation}],
+                    "channels":[{"sampler":0,"target":{"node":target,"path":"translation"}}]}]
+                metadata=json.dumps(gltf,separators=(",",":")).encode()
+                metadata+=b" "*(-len(metadata)%4)
+                source=self.home/(name+".glb")
+                source.write_bytes(struct.pack("<III",0x46546c67,2,28+len(metadata)+len(binary))+
+                                   struct.pack("<II",len(metadata),0x4e4f534a)+metadata+
+                                   struct.pack("<II",len(binary),0x004e4942)+binary)
+                report=self.home/(name+".json")
+                p=subprocess.run([shutil.which("node"),str(ROOT/"adapters"/"nodejs"/"review.mjs"),
+                                  str(source),str(ROOT/"vendor"/"three"),"clip",str(report)],
+                                 cwd=ROOT,env=self.environ,capture_output=True,text=True,timeout=15)
+                if moving:
+                    self.assertEqual(p.returncode,0,p.stderr)
+                    result=json.loads(report.read_bytes())
+                    self.assertEqual(result["moving"],1)
+                    self.assertTrue(result["clips"][0]["changed"])
+                else:
+                    self.assertNotEqual(p.returncode,0)
+                    self.assertIn("Không có chuyển động",p.stderr)
+                    self.assertFalse(report.exists())
+
     def test_no_unauthorized_path_registration(self):
         self.ast("init")
         p=ROOT/"samples/sample.png"

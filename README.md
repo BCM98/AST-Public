@@ -16,13 +16,15 @@ AST chia công việc theo vai trò, đầu vào, công cụ và tiêu chí ki�
 | --- | --- |
 | 1.2.0-preview.2 | [Tải ZIP mã nguồn](https://codeload.github.com/BCM98/AST-Public/zip/2489c613cb99a301d9af2c935c3bd024bde66cf9) |
 
-### Bộ cài thử 1.2.0-preview.2, dựng lại từ `main`
+### Bộ cài công khai 1.2.0-preview.2 (ảnh chụp mã nguồn `2489c613`)
 
 | Nền tảng | Tải trực tiếp |
 | --- | --- |
 | Windows x64 | [Tải bộ cài .exe](https://github.com/BCM98/AST-Public/releases/download/v1.2.0-preview.2-main.1/AST-1.2.0-preview.2-Windows-x64-Branded-Setup.exe) |
 | macOS Apple Silicon (ARM64) | [Tải ZIP](https://github.com/BCM98/AST-Public/releases/download/v1.2.0-preview.2-main.1/AST-1.2.0-preview.2-macOS-arm64-Preview.zip) |
 | macOS Intel (x86_64) | [Tải ZIP](https://github.com/BCM98/AST-Public/releases/download/v1.2.0-preview.2-main.1/AST-1.2.0-preview.2-macOS-x86_64-Preview.zip) |
+
+**Các bộ cài trên không được dựng từ HEAD hiện tại của `main`.** Chúng chưa có thay đổi mở trình duyệt từ lối tắt ở các commit sau; kết quả kiểm thử của bộ cài đã phát hành không xác nhận những thay đổi mới. Muốn xem mã nguồn mới hơn, mở [nhánh `main`](https://github.com/BCM98/AST-Public/tree/main).
 
 **Bản thử chưa ký số, không phải bản ổn định.** Tự cập nhật chưa bật. Xem SHA-256, phạm vi kiểm thử và lưu ý cài đặt tại [trang phát hành](https://github.com/BCM98/AST-Public/releases/tag/v1.2.0-preview.2-main.1).
 

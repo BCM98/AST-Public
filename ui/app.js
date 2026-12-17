@@ -17,6 +17,7 @@ function paint(){
   $('scope').textContent=t('workflow.'+mode+'Scope');
   $('input').accept=ext; $('query-wrap').hidden=mode!=='symbols';
   $('sample').disabled=pending;$('inspect').disabled=pending;
+  $('workflow').disabled=pending;$('input').disabled=pending;$('symbol-query').disabled=pending;
   $('status').textContent=pending?t('job.running'):result?t(states[result.state]||'job.genericError'):t('health.notRun');
   $('ready').textContent=result?.verified===1&&result?.agent_ready?t('health.agentLocalOnly'):'';
   $('jobid').textContent=result?.job_id?t('job.id',{job:result.job_id}):'';
@@ -31,18 +32,20 @@ function paint(){
 }
 async function run(which){
   if(pending)return;
-  if(which==='inspect'&&!$('input').files.length){ $('status').textContent=t('job.selectFile');return; }
+  const workflow=wf(), f=$('input').files[0], query=$('symbol-query').value;
+  if(which==='inspect'&&!f){ $('status').textContent=t('job.selectFile');return; }
   pending=true;result=null;paint();
+  let response;
   try{
-    const workflow=wf();
-    if(which==='sample')result=await post('api/self-test',{workflow});
+    if(which==='sample')response=await post('api/self-test',{workflow});
     else{
-      const f=$('input').files[0];if(f.size>12000000)throw Error();
+      if(f.size>12000000)throw Error();
       const data=await f.arrayBuffer(), bytes=new Uint8Array(data);let raw='';
       for(let i=0;i<bytes.length;i+=16384)raw+=String.fromCharCode(...bytes.subarray(i,i+16384));
-      result=await post('api/inspect',{workflow,filename:f.name,bytes:btoa(raw),...(workflow==='WF-GAMEPLAY'?{query:$('symbol-query').value}: {})});
+      response=await post('api/inspect',{workflow,filename:f.name,bytes:btoa(raw),...(workflow==='WF-GAMEPLAY'?{query}: {})});
     }
-  }catch{result={state:'BLOCKED'};}
+  }catch{response={state:'BLOCKED'};}
+  if(wf()===workflow)result=response;
   pending=false;paint();
   if(which==='sample')await refreshCatalog();
 }

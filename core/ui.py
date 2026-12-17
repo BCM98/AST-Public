@@ -12,6 +12,7 @@ import struct
 import threading
 
 from .base import HOME, ROOT, Blocked, read, save, within
+from .catalog import valid_symbol_query
 from .cli import doctor, init_data, self_test
 from .toolbox import Toolbox
 from .updates import Updates
@@ -132,10 +133,8 @@ def register_browser(payload):
     if not isinstance(payload,dict) or "workflow" not in payload: raise Blocked("BAD_REQUEST")
     spec = workflow(payload["workflow"])
     require_fields(payload, {"workflow", "filename", "bytes", *(("query",) if spec["module"]=="symbols" else ())})
-    if spec["module"]=="symbols":
-        import re
-        if not isinstance(payload["query"],str) or not re.fullmatch(r"[A-Za-z_]\w{1,55}", payload["query"]):
-            raise Blocked("BAD_REQUEST")
+    if spec["module"]=="symbols" and not valid_symbol_query(payload["query"]):
+        raise Blocked("BAD_REQUEST")
     filename = payload["filename"]
     if not isinstance(filename, str) or len(filename) > 120 or '/' in filename or chr(92) in filename or Path(filename).name != filename:
         raise Blocked("ASSET_SCOPE")
@@ -150,11 +149,18 @@ def register_browser(payload):
     from hashlib import sha256
     h = sha256(data).hexdigest()
     label = "Upload"+h[:20]
-    p = within(HOME/"inputs"/(label+ext), HOME/"inputs")
-    if not p.exists():
-        with p.open("xb") as stream: stream.write(data)
     category="mesh" if ext==".glb" else ("code" if ext==".cs" else "evidence")
-    if label not in assets():
+    # JPEG aliases share one content pin. Preserve old .jpeg paths for existing
+    # jobs, and never trust a stored path or allow a different file type.
+    aliases = (".jpg", ".jpeg") if ext in (".jpg", ".jpeg") else (ext,)
+    pin = assets().get(label)
+    pinned_ext = aliases[0] if pin is None else pin.get("format")
+    if pinned_ext not in aliases:
+        raise Blocked("ASSET_BINDING")
+    p = within(HOME/"inputs"/(label+pinned_ext), HOME/"inputs")
+    if pin is None:
+        if not p.exists():
+            with p.open("xb") as stream: stream.write(data)
         register_asset(label,p,"BrowserImport",h,category,internal=True)
     exact_binding(label,p,h,category)
     job=reserve(spec["id"], {"assets":[label],**({"query":payload["query"]} if spec["module"]=="symbols" else {})}, "ASTUI")

@@ -17,3 +17,11 @@ Cloud Linux checks cover CLI samples, verified replay, raw skin regression, UI/t
 approval/refusal fixtures and process restart. No AI provider was invoked and no
 provider quota reduction was measured. Windows native installation, native
 Windows tool download/activation, Authenticode and RTX: NOT RUN for 1.2.
+
+## Packaged preview versus current source
+
+The public `v1.2.0-preview.2-main.1` installers were built from `2489c613`.
+The native results linked in that release apply to its exact installer files,
+not the current source or the later browser-launch changes. Do not claim native
+verification for newly built Windows or macOS installers until those exact
+artifacts have been tested on the target platforms.

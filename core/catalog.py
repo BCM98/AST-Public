@@ -20,13 +20,31 @@ def workflow(name):
     for k,v in contracts().items():
         if name in (v['alias'],k):return v
     raise Blocked('Workflow chưa đăng ký')
+def _asset_records():
+    return within(HOME/'asset_registry/extra').glob('*.json')
+
+def _asset_record(name):
+    name=token(name)
+    p=within(HOME/'asset_registry/extra'/(name+'.json'))
+    if not p.is_file():
+        return None
+    a=read(p)
+    require(type(a)==dict and a.get('id')==name and
+            all(type(a.get(k))==str for k in ('path','format','category','checkpoint','sha256')) and
+            type(a.get('bytes'))==int,'Bản đăng ký nguồn không hợp lệ '+name)
+    return a
+
 def assets():
+    """List usable registry records, without touching their source files."""
     manifest={}
-    for p in (HOME/'asset_registry/extra').glob('*.json'):
-        extra=read(within(p));name=token(p.stem)
-        require(name not in manifest and extra['id']==name,'Mã nguồn trùng')
-        checked_source(Path(extra['path']))
-        manifest[name]=extra
+    for p in _asset_records():
+        try:
+            a=_asset_record(p.stem)
+        except (OSError, ValueError, Blocked):
+            # Keep unrelated records available. A lookup of this ID still fails closed.
+            continue
+        if a is not None:
+            manifest[p.stem]=a
     return manifest
 def checked_source(path):
     path=within(path,HOME/'inputs')
@@ -40,12 +58,12 @@ def register_asset(name,source_path,checkpoint,sha256,category,license='user-pro
     require(sha256==digest(p),'Mã băm đăng ký không đúng')
     require(category in ('character','vegetation','mesh','evidence','code','error'),'Nhóm nguồn không hợp lệ')
     with lock('asset-registration'):
-        require(name.lower() not in {k.lower() for k in assets()},'Nguồn đã ghim')
+        require(not any(p.stem.casefold()==name.casefold() for p in _asset_records()),'Nguồn đã ghim')
         a=dict(id=name,path=str(p),sha256=sha256,checkpoint=checkpoint,category=category,format=p.suffix.lower(),bytes=p.stat().st_size,origin='Checkpoint đăng ký ngoài',license=str(license)[:120])
         save(HOME/'asset_registry/extra'/(name+'.json'),a)
     return a
 def exact_binding(label,p,digest_expected,category):
-    actual=assets().get(label)
+    actual=_asset_record(label)
     require(actual and actual['path']==str(p) and actual['sha256']==digest_expected
             and actual['category']==category,'Asset label does not match the selected file')
     current,pinned=source(label)
@@ -53,11 +71,14 @@ def exact_binding(label,p,digest_expected,category):
     return pinned
 
 def source(label):
-    token(label);a=assets().get(label)
+    a=_asset_record(label)
     require(a,'Mã nguồn chưa đăng ký')
     p=checked_source(Path(a['path']))
     require(p.stat().st_size==a['bytes'] and digest(p)==a['sha256'],'Nguồn thay đổi sau checkpoint '+label)
     return p,a
+def valid_symbol_query(value):
+    return type(value)==str and re.fullmatch(r'[A-Za-z_]\w{0,55}',value) is not None
+
 def parse(wf,options):
     require(type(options)==dict and set(options)<=({'assets','checkpoint','query'} if wf['module']=='symbols' else {'assets','checkpoint'}),'Tham số ngoài hợp đồng')
     ids=options.get('assets')
@@ -67,22 +88,36 @@ def parse(wf,options):
     if 'ratio' in options:require(type(options['ratio']) in (float,int) and .35<=options['ratio']<=.95,'Tỷ lệ LOD sai')
     if 'checkpoint' in options:token(options['checkpoint'])
     if wf['module']=='symbols':require('query' in options,'Symbol search requires query')
-    if 'query' in options:require(type(options['query'])==str and re.fullmatch(r'[A-Za-z_]\w{1,55}',options['query']),'Query chỉ gồm định danh')
+    if 'query' in options:require(valid_symbol_query(options['query']),'Query chỉ gồm định danh')
     for n in ids:
-        pin=assets().get(token(n));require(pin and pin['format'] in wf['input_schema']['extensions'],'Nguồn hoặc định dạng không phù hợp '+n)
+        pin=_asset_record(n);require(pin and pin['format'] in wf['input_schema']['extensions'],'Nguồn hoặc định dạng không phù hợp '+n)
         if wf['module']=='variants':require(pin['category']=='vegetation','Biến thể chỉ cho thực vật tĩnh')
     return options
+def _has_index(db):
+    return db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='search'").fetchone() is not None
+
+def _rebuild_index(db):
+    db.execute('CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(id,kind,info,tokenize="unicode61 remove_diacritics 2")')
+    db.execute('DELETE FROM search')
+    for kind in ['workflows','tools','modules','skills']:
+        for n,v in read(ROOT/'registry'/(kind+'.json')).items():
+            db.execute('INSERT INTO search VALUES(?,?,?)',(n,kind,v.get('goal') or v.get('description') or v.get('name') or n))
+    for n,v in assets().items():
+        db.execute('INSERT INTO search VALUES(?,?,?)',(n,'asset',v['category']+' '+v['checkpoint']))
+
 def lookup(q):
     terms=re.findall(r'[\w-]+',q)[:8]
     require(terms,'Thiếu từ khóa')
-    with sqlite() as db:
+    with contextlib.closing(sqlite()) as db:
+        if not _has_index(db):
+            with db:
+                db.execute('BEGIN IMMEDIATE')
+                if not _has_index(db):
+                    _rebuild_index(db)
         found=db.execute('SELECT id,kind,substr(info,1,120) FROM search WHERE search MATCH ? ORDER BY rank LIMIT 12',(' AND '.join('"'+w+'"*' for w in terms),)).fetchall()
     return [dict(id=x,kind=y,info=z) for x,y,z in found]
+
 def index():
-    with sqlite() as db:
-        db.execute('CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(id,kind,info,tokenize="unicode61 remove_diacritics 2")')
-        db.execute('DELETE FROM search')
-        for kind in ['workflows','tools','modules','skills']:
-            for n,v in read(ROOT/'registry'/(kind+'.json')).items():
-                db.execute('INSERT INTO search VALUES(?,?,?)',(n,kind,v.get('goal') or v.get('description') or v.get('name') or n))
-        for n,v in assets().items():db.execute('INSERT INTO search VALUES(?,?,?)',(n,'asset',v['category']+' '+v['checkpoint']))
+    with contextlib.closing(sqlite()) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        _rebuild_index(db)
