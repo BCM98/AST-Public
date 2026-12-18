@@ -57,6 +57,10 @@ Bản xem trước 1.2 hiển thị **40 mục chính**; bật **Xem 47 dòng da
 
 Python 3.12, Pillow, psutil và Three.js tạo phần nền. Ba luồng GLB cần Node.js ≥22; tra ký hiệu C# cần Ripgrep ≥15.2.0. [Bảng phụ thuộc theo hệ điều hành](docs/DEPENDENCIES.md) tách bộ đã đóng gói, công cụ tải sau khi duyệt và công cụ phải tự cài. Studio dùng tiếng Việt, English và 简体中文.
 
+## Tạo bố cục map 3D (ứng viên Preview 3)
+
+Bản nguồn nhánh này có **Map 3D** trong bảng điều khiển Studio để xem và chỉnh ô ngay bằng Three.js. Có thể tạo một bộ chỉnh map dùng ngoại tuyến bằng lệnh `map3d-preview`; tải và mở lại recipe JSON để tiếp tục. [Mở hướng dẫn Map 3D](docs/MAP3D.md). Chỉ xác nhận tuyến đi trên lưới, chưa chứng nhận va chạm hay khả năng chơi trong game. Các link bộ cài hiện tại chưa có tính năng này.
+
 ## Thử một tác vụ nhỏ
 
 Với bản nguồn đã xác minh, [chuẩn bị Python 3.12 riêng và cài các gói trong `requirements.txt`](docs/DEPENDENCIES.md#chạy-từ-mã-nguồn) trước khi chạy lệnh dưới đây. `AST_HOME`, nếu đặt, là đường dẫn tuyệt đối có quyền ghi nằm ngoài mã nguồn. Kiểm ảnh không cần Node.js hoặc Ripgrep.

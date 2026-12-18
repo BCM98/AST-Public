@@ -13,6 +13,9 @@ core/base.py
 core/catalog.py
 core/cli.py
 core/execute.py
+core/map3d.py
+core/map3d_preview.py
+core/map3d_server.py
 core/release_feed.py
 core/release_trust.py
 core/tool_provisioning.py
@@ -26,10 +29,12 @@ docs/DEPENDENCIES.md
 docs/INTRODUCTION.en.md
 docs/INTRODUCTION.vi.md
 docs/INTRODUCTION.zh-Hans.md
+docs/MAP3D.md
 docs/UPDATES.md
 docs/VALIDATION.md
 docs/WORKFLOW_SKILLS.md
 docs/run-evidence.template.json
+examples/map3d/demo.json
 launcher.py
 registry/locales.json
 registry/modules.json
@@ -59,6 +64,7 @@ skills/ast-symbols/SKILL.md
 skills/ast-variants/SKILL.md
 tests/test_bootstrap.py
 tests/test_catalog_cli.py
+tests/test_map3d_preview.py
 tests/test_studio.py
 tests/test_studio_ui.cjs
 tests/test_tool_provisioning.py
@@ -68,6 +74,9 @@ tests/test_updates.py
 tests/test_workflows.py
 ui/app.js
 ui/index.html
+ui/map3d/index.html
+ui/map3d/styles.css
+ui/map3d/viewer.mjs
 ui/style.css
 update_exit.py
 vendor/three/LICENSE

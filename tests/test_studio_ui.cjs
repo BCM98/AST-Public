@@ -136,6 +136,49 @@ vm.runInContext(source, context, {filename: 'ui/app.js'});
   assert.equal(element('review-required-tools').disabled, true);
   await element('review-required-tools').onclick();
   assert.equal(network.length, 0);
+
+  // The dashboard uses actual readiness from the same catalog as Toolbox.
+  context.catalogFixture.workflows = [
+    {id:'WF-IMAGE',active:true,available:true,ready:true,tools:['python'],skills:[]},
+    {id:'WF-GLB',active:true,available:true,ready:false,tools:['node'],skills:[]},
+    {id:'WF-CHARACTER',active:true,available:false,ready:false,tools:['node'],skills:[]},
+    {id:'WF-ANIMATION',active:false,available:false,ready:false,tools:[],skills:[]},
+    {id:'WF-GAMEPLAY',active:true,available:true,ready:true,tools:['rg'],skills:[]},
+  ];
+  vm.runInContext('catalogChecked=true; catalogFresh=true; paint()', context);
+  assert.equal(vm.runInContext('dashboardCards.size', context),5);
+  const card = id => vm.runInContext('dashboardCards.get('+JSON.stringify(id)+')', context);
+  assert.equal(card('WF-IMAGE').card.dataset.state,'verified');
+  assert.equal(card('WF-GLB').card.dataset.state,'available');
+  assert.equal(card('WF-CHARACTER').card.dataset.state,'tools-missing');
+  assert.equal(card('WF-ANIMATION').card.dataset.state,'inactive');
+  assert.equal(card('WF-ANIMATION').open.disabled,true);
+  assert.match(element('dashboard-summary').textContent,/^4 quy trình .*3 đủ công cụ .*2 đã qua/);
+  assert.equal(element('map3d-card').hidden,true);
+  vm.runInContext('map3dPreview=true; paintDashboard()', context);
+  assert.equal(element('map3d-card').hidden,false);
+  assert.match(card('WF-GAMEPLAY').desc.textContent,/không.*chạy trò chơi/);
+
+  element('input').value='old-file';
+  card('WF-GLB').open.onclick();
+  assert.equal(element('workflow').value,'WF-GLB');
+  assert.equal(element('input').accept,'.glb');
+  assert.equal(element('input').value,'');
+  assert.equal(element('query-wrap').hidden,true);
+  assert.equal(card('WF-GLB').card.dataset.selected,'true');
+  assert.equal(card('WF-GAMEPLAY').card.dataset.selected,'false');
+  assert.equal(network.length,0,'Choosing a card must not run a job or install tools');
+
+  vm.runInContext('pending=true; paint()', context);
+  assert.equal(card('WF-GAMEPLAY').open.disabled,true);
+  card('WF-GAMEPLAY').open.onclick(); // A raced/programmatic click cannot change selection.
+  assert.equal(element('workflow').value,'WF-GLB');
+  vm.runInContext("pending=false; lang='en'; paint()", context);
+  assert.match(card('WF-GAMEPLAY').desc.textContent,/run the game/);
+  vm.runInContext("lang='zh-Hans'; paint()", context);
+  assert.equal(card('WF-GLB').open.textContent,'打开工作流');
+  vm.runInContext('catalogFresh=false; paintDashboard()', context);
+  assert.equal(card('WF-IMAGE').card.dataset.state,'unavailable','Old readiness is not used after a refresh error');
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

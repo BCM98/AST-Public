@@ -171,7 +171,8 @@ def dispatch(a):
         index();return {'state':'DONE'}
     raise Blocked('Lệnh không hợp lệ')
 def main():
-    ap=argparse.ArgumentParser(description='AST • Công cụ sản xuất dùng chung')
+    ap=argparse.ArgumentParser(description='AST • Công cụ sản xuất dùng chung',
+        epilog='map3d-preview --help : build a local Three.js map editor bundle')
     ap.add_argument('command',choices='version init doctor self-test toolbox tool-status tool-link register status list-tools list-skills list-modules list-workflows list-assets search describe plan run enqueue drain cancel validate resume resource-status cache-status release index ui'.split())
     for arg in 'tool query job input skill module workflow asset source checkpoint sha256 category'.split():ap.add_argument('--'+arg)
     ap.add_argument('--agent',default='OTHER_AGENTS');ap.add_argument('--limit',type=int,choices=range(1,101),default=20)

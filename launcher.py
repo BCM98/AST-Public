@@ -30,6 +30,10 @@ def _show_startup_error(text=None):
 
 
 def _run(desktop):
+    # This portable map tool needs no external Python packages or AST_HOME.
+    if sys.argv[1:2] == ["map3d-preview"]:
+        from core.map3d_preview import main
+        return main(sys.argv[2:])
     try:
         from core.cli import main
         from core.after_exit import app_session

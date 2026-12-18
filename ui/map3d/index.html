@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>AST · Đền Đá Mây</title>
+<link rel="stylesheet" href="./styles.css">
+<body>
+<main aria-label="Trình xem bản đồ AST">
+ <div id="viewport"></div>
+ <header class="mast"><div class="brand"><b>AST</b><span>MAP STUDIO</span></div><span class="chip">THREE.JS · LOCAL</span></header>
+ <section class="intro"><div class="eyebrow"><span></span> KHẢO SÁT ĐỊA HÌNH / 01</div><h1 id="map-title">Đền Đá Mây</h1><p id="map-status" role="status" aria-live="polite">Đang dựng cảnh…</p></section>
+ <aside class="editor" aria-label="Thiết lập bản đồ"><div class="edit-title">THIẾT LẬP MAP</div><div class="edit-actions"><button type="button" data-edit="." aria-pressed="false">Nền</button><button type="button" data-edit="#" aria-pressed="false">Tường</button><button type="button" data-edit="S" aria-pressed="false">Bắt đầu</button><button type="button" data-edit="G" aria-pressed="false">Đích</button></div><p id="edit-status" aria-live="polite"></p><button type="button" id="save-recipe">Tải JSON</button></aside>
+ <section class="tools" aria-label="Góc nhìn">
+  <button type="button" data-shot="wide" aria-pressed="true">Toàn cảnh</button>
+  <button type="button" data-shot="temple" aria-pressed="false">Đền</button>
+  <button type="button" data-shot="plan" aria-pressed="false">Mặt bằng</button>
+  <button type="button" id="route" aria-pressed="false">Lộ trình</button>
+ </section>
+ <footer><div id="map-stats"></div><label class="open">Mở recipe JSON<input type="file" id="recipe" accept=".json,application/json"></label><div class="hint">Kéo để xoay · Cuộn để thu phóng</div></footer>
+ <noscript>Trình xem cần JavaScript và WebGL 2.</noscript>
+</main>
+<script type="module" src="./viewer.mjs"></script>
+</body></html>

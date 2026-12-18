@@ -3,17 +3,64 @@ const $=id=>document.getElementById(id);
 const post=(path,data)=>fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(async r=>{const j=await r.json();if(!r.ok)throw Error('blocked');return j});
 const get=path=>fetch(path).then(r=>r.json());
 let lang='vi', maps={}, result=null, pending=false, offer=null, node={},
-    catalog=null, batch=null, batchResult=null, batchBusy=false, loadingCatalog=false;
+    catalog=null, batch=null, batchResult=null, batchBusy=false, loadingCatalog=false,
+    catalogChecked=false, catalogFresh=false, map3dPreview=false;
 const selections=new Set();
 const t=(key,p={})=>(maps[lang]?.[key]||maps.en?.[key]||key).replace(/\{(\w+)\}/g,(_,k)=>p[k]||'');
 const wf=()=>$('workflow').value;
 const states={REVIEW_REQUIRED:'job.review',DONE:'job.done',BLOCKED:'job.genericError',FAILED:'job.genericError'};
+const workflowProfiles={'WF-IMAGE':['image','.png,.jpg,.jpeg'],'WF-GLB':['glb','.glb'],'WF-CHARACTER':['rig','.glb'],
+  'WF-ANIMATION':['clip','.glb'],'WF-GAMEPLAY':['symbols','.cs']};
+const dashboardCards=new Map();
+function openWorkflow(id){
+  if(pending||!Object.hasOwn(workflowProfiles,id))return;
+  const picker=$('workflow');
+  if(picker.value!==id){picker.value=id;picker.onchange();}
+  $('workflow-lab')?.scrollIntoView?.({block:'start'});
+  picker.focus();
+}
+function paintDashboard(){
+  const grid=$('dashboard-cards');
+  if(!grid)return;
+  const summary=$('dashboard-summary'), mapCard=$('map3d-card');
+  const records=new Map((catalogFresh && Array.isArray(catalog?.workflows)?catalog.workflows:[]).map(x=>[x.id,x]));
+  const unsettled=loadingCatalog||!catalogChecked;
+  let active=0, available=0, verified=0;
+  for(const [id,[mode]] of Object.entries(workflowProfiles)){
+    let items=dashboardCards.get(id);
+    if(!items){
+      const card=document.createElement('article');
+      card.className='dashboard-card';card.dataset.workflow=id;
+      const head=document.createElement('div');head.className='dashboard-card-header';
+      const code=document.createElement('span');code.className='dashboard-code';code.textContent=id;
+      const status=document.createElement('span');status.className='dashboard-state';head.append(code,status);
+      const title=document.createElement('h3'), desc=document.createElement('p');desc.className='dashboard-scope';
+      const open=document.createElement('button');open.type='button';open.className='dashboard-action';
+      open.dataset.openWorkflow=id;open.onclick=()=>openWorkflow(id);
+      card.append(head,title,desc,open);grid.append(card);
+      items={card,title,desc,status,open};dashboardCards.set(id,items);
+    }
+    const {card,title,desc,status,open}=items, record=records.get(id);
+    const state=unsettled?'checking':!catalogFresh?'unavailable':!record?.active?'inactive':
+      !record.available?'tools-missing':record.ready?'verified':'available';
+    if(record?.active){active++;if(record.available){available++;if(record.ready)verified++;}}
+    card.dataset.state=state;card.dataset.selected=wf()===id?'true':'false';
+    const titleText=t('workflow.'+mode);
+    title.textContent=titleText;desc.textContent=t('workflow.'+mode+'Scope');
+    status.textContent=t('dashboard.state.'+state);open.textContent=t('dashboard.open');
+    open.setAttribute('aria-label',t('dashboard.openNamed',{name:titleText}));
+    open.disabled=pending||state==='inactive';
+  }
+  if(grid.lastElementChild!==mapCard)grid.append(mapCard);
+  mapCard.hidden=!map3dPreview;
+  const message=unsettled?t('dashboard.summaryChecking'):!catalogFresh?t('dashboard.summaryUnavailable'):
+    t('dashboard.summary',{active:String(active),available:String(available),verified:String(verified)});
+  if(summary.textContent!==message)summary.textContent=message;
+}
 function paint(){
   document.documentElement.lang=lang;$('locale').value=lang;document.title=t('app.title');$('read-intro').href='intro-'+lang;
   document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
-  const profiles={'WF-IMAGE':['image','.png,.jpg,.jpeg'],'WF-GLB':['glb','.glb'],'WF-CHARACTER':['rig','.glb'],
-      'WF-ANIMATION':['clip','.glb'],'WF-GAMEPLAY':['symbols','.cs']};
-  const [mode,ext]=profiles[wf()];
+  const [mode,ext]=workflowProfiles[wf()];
   $('scope').textContent=t('workflow.'+mode+'Scope');
   $('input').accept=ext; $('query-wrap').hidden=mode!=='symbols';
   $('sample').disabled=pending;$('inspect').disabled=pending;
@@ -132,11 +179,17 @@ function paintCatalog(){
  if(batchResult?.tools?.length)$('toolbox-status').append(' '+batchResult.tools.map(x=>x.tool+': '+t('toolbox.state.'+x.state)+(x.state==='FAILED'&&x.reason?' ['+x.reason+']':'')).join('; '));
  const checks=Object.entries(batchResult?.self_tests||{});
  if(checks.length)$('toolbox-status').append(' '+checks.map(([id,result])=>id+': '+result.state).join('; '));
+ paintDashboard();
 }
 async function refreshCatalog(){
+ if(loadingCatalog)return;
  loadingCatalog=true;paintCatalog();
- try{const value=await get('api/toolbox');if(Array.isArray(value.rows))catalog=value;}catch{}
- loadingCatalog=false;paintCatalog();
+ try{
+  const value=await get('api/toolbox');
+  catalogFresh=Array.isArray(value.rows)&&Array.isArray(value.workflows);
+  if(catalogFresh)catalog=value;
+ }catch{catalogFresh=false;}
+ catalogChecked=true;loadingCatalog=false;paintCatalog();
 }
 $('tool-scope').onchange=()=>{selections.clear();paintCatalog();};
 $('tools-missing').onchange=()=>paintCatalog();
@@ -228,7 +281,8 @@ $('updates-download').onclick=()=>{
  const {version,sha256}=updates.release;
  refreshUpdates('download',{version,sha256,consent:true});
 };
-(async()=>{const setup=await get('api/locale');lang=setup.locale;maps=setup.labels;refreshUpdates();node=await get('api/tools');paint();await refreshCatalog();
+(async()=>{const setup=await get('api/locale');lang=setup.locale;maps=setup.labels;map3dPreview=setup.map3d_preview===true;
+ refreshUpdates();try{node=await get('api/tools');}catch{}paint();await refreshCatalog();
  if(setup.launch_proof===true){
   function reportReady(){
    if(document.visibilityState!=='visible')return;

@@ -22,6 +22,14 @@ SAFE_LANGS = {"vi", "en", "zh-Hans"}
 LIMIT = 20_000_000
 ASSETS = {"": ("index.html", "text/html"), "style.css": ("style.css", "text/css"),
           "app.js": ("app.js", "application/javascript")}
+MAP_ASSETS = {
+    "ui/map3d/index.html": "text/html",
+    "ui/map3d/styles.css": "text/css",
+    "ui/map3d/viewer.mjs": "application/javascript",
+    "examples/map3d/demo.json": "application/json",
+    "vendor/three/build/three.core.js": "application/javascript",
+    "vendor/three/build/three.module.js": "application/javascript",
+}
 job_lock = threading.Lock()
 
 
@@ -191,6 +199,7 @@ def main(open_browser=False):
 
     toolbox = Toolbox(tool)
     updates = Updates(job_lock)
+    map3d_preview = all((ROOT / path).is_file() for path in MAP_ASSETS)
     token=secrets.token_urlsafe(32)
     prefix="/"+token+"/"
     locale=within(HOME/"config"/"locale.json")
@@ -228,10 +237,13 @@ def main(open_browser=False):
                 if not key:
                     launch_proof.emit("document", self.headers.get("User-Agent", ""))
                 return
+            if map3d_preview and key in MAP_ASSETS:
+                return self.send((ROOT / key).read_bytes(), MAP_ASSETS[key])
             if key=="guide":return self.send((ROOT/"docs"/"AI_AGENT_GUIDE.md").read_bytes(),"text/plain")
             if key=="api/locale":
                 user=read(locale).get("locale") if locale.is_file() else "vi"
                 self.json({"locale":user if user in SAFE_LANGS else "vi","labels":locales,
+                           "map3d_preview": map3d_preview,
                            **({"launch_proof": True} if launch_proof.enabled else {})})
                 seen_browser.set()
                 return
