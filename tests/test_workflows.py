@@ -1,5 +1,5 @@
 from hashlib import sha256
-import json, os, pathlib, shutil, subprocess, sys, tempfile, unittest
+import json, os, pathlib, shutil, struct, subprocess, sys, tempfile, unittest
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 
@@ -173,3 +173,143 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(set(locales),{"vi","en","zh-Hans"})
         self.assertEqual(set(locales["vi"]),set(locales["en"]))
         self.assertEqual(set(locales["en"]),set(locales["zh-Hans"]))
+
+
+def morph_fixture(interpolation, weights, targets=1, end=1):
+    original = (ROOT / "samples/rig.glb").read_bytes()
+    json_end = 20 + struct.unpack_from("<I", original, 12)[0]
+    gltf = json.loads(original[20:json_end])
+    binary = bytearray(original[json_end + 8:])
+
+    def append(values, kind, width, **bounds):
+        start = len(binary)
+        binary.extend(struct.pack(f"<{len(values)}f", *values))
+        view = len(gltf["bufferViews"])
+        gltf["bufferViews"].append(
+            {"buffer": 0, "byteOffset": start, "byteLength": len(binary) - start},
+        )
+        gltf["accessors"].append(
+            {"bufferView": view, "componentType": 5126, "count": len(values) // width,
+             "type": kind, **bounds},
+        )
+        return len(gltf["accessors"]) - 1
+
+    mesh = gltf["meshes"][0]
+    mesh["weights"] = [0] * targets
+    for primitive in mesh["primitives"]:
+        count = gltf["accessors"][primitive["attributes"]["POSITION"]]["count"]
+        primitive["targets"] = [
+            {"POSITION": append([.01, 0, 0] * count, "VEC3", 3, min=[.01, 0, 0], max=[.01, 0, 0])}
+            for _ in range(targets)
+        ]
+
+    # Keep the independent bone motion so clip QA can complete.
+    target = next(i for i, node in enumerate(gltf["nodes"]) if node.get("mesh") == 0)
+    animation = gltf["animations"][0]
+    animation["channels"].append(
+        {"sampler": len(animation["samplers"]), "target": {"node": target, "path": "weights"}},
+    )
+    animation["samplers"].append(
+        {"input": append([0, end], "SCALAR", 1, min=[0], max=[end]), "interpolation": interpolation,
+         "output": append(weights, "SCALAR", 1)},
+    )
+    gltf["buffers"][0]["byteLength"] = len(binary)
+    metadata = json.dumps(gltf, separators=(",", ":")).encode()
+    metadata += b" " * (-len(metadata) % 4)
+    return (struct.pack("<IIIII", 0x46546C67, 2, 28 + len(metadata) + len(binary),
+                        len(metadata), 0x4E4F534A) + metadata +
+            struct.pack("<II", len(binary), 0x004E4942) + binary)
+
+
+@unittest.skipUnless(shutil.which("node"), "Requires a compatible Node application")
+class MorphReviewTests(unittest.TestCase):
+    def review(self, interpolation, values, targets=1, *, end=1, error=None):
+        with tempfile.TemporaryDirectory(prefix="ast-morph-") as tmp:
+            path = pathlib.Path(tmp) / "probe.glb"
+            output = pathlib.Path(tmp) / "review.json"
+            path.write_bytes(morph_fixture(interpolation, values, targets, end))
+            proc = subprocess.run(
+                [shutil.which("node"), str(ROOT / "adapters/nodejs/review.mjs"), str(path),
+                 str(ROOT / "vendor/three"), "clip", str(output)],
+                cwd=ROOT, text=True, capture_output=True, timeout=30,
+            )
+            if error:
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn(error, proc.stderr)
+                self.assertFalse(output.exists())
+                return
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            return json.loads(output.read_bytes())
+
+    def assert_motion(self, result, expected):
+        self.assertEqual(result["moving"], 1)
+        self.assertEqual(result["expressions"], int(expected))
+        self.assertEqual(result["clips"][0]["morph"], expected)
+        self.assertEqual(result["staticMorph"], [] if expected else ["Demo_ArmWave"])
+        self.assertEqual(result["warnings"], [] if expected else [
+            "Morph tracks are present but no value changed.",
+        ])
+
+    def test_unused_boundary_tangents_do_not_animate_weight(self):
+        self.assert_motion(self.review("CUBICSPLINE", [1, 0, 0, 0, 0, 1]), False)
+
+    def test_identical_key_triples_with_interior_motion(self):
+        self.assert_motion(self.review("CUBICSPLINE", [1, .5, 1, 1, .5, 1]), True)
+
+    def test_extrema_and_threshold_between_keys(self):
+        # The cubic peaks at 4/27 times the outgoing tangent, at u=1/3.
+        for tangent, moving in [(7e-5, True), (6e-5, False)]:
+            with self.subTest(tangent=tangent):
+                self.assert_motion(self.review("CUBICSPLINE", [0, 0, tangent, 0, 0, 0]), moving)
+
+    def test_linear_step_and_cubic_multiple_targets(self):
+        for interpolation in ("LINEAR", "STEP", "CUBICSPLINE"):
+            with self.subTest(interpolation=interpolation):
+                # In cubic only the second target's outgoing/incoming tangents are used.
+                values = ([0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0] if interpolation == "CUBICSPLINE"
+                          else [0, 0, 0, .5])
+                self.assert_motion(self.review(interpolation, values, 2), True)
+
+    def test_bad_morph_width_and_nonfinite_interpolation(self):
+        self.review("CUBICSPLINE", [1, 0, 0, 0, 0, 1], 2, error="Morph weight count")
+        self.review("CUBICSPLINE", [0, 0, 1e38, 0, 0, 0], end=1e38,
+                    error="Morph interpolation is not finite")
+
+
+    def test_verified_morph_results_through_launcher(self):
+        # Existing Node; this only links a local binary in an isolated test workspace.
+        with tempfile.TemporaryDirectory(prefix="ast-morph-cli-") as tmp:
+            home = pathlib.Path(tmp).resolve() / "workspace"
+            env = {**os.environ, "AST_HOME": str(home)}
+
+            def ast(*args):
+                proc = subprocess.run(
+                    [sys.executable, "-I", "-B", "-X", "utf8", str(ROOT / "launcher.py"), *args],
+                    cwd=ROOT, env=env, text=True, capture_output=True, timeout=45,
+                )
+                self.assertEqual(proc.returncode, 0, (proc.stdout, proc.stderr))
+                return json.loads(proc.stdout.strip().splitlines()[-1])
+
+            ast("init")
+            node = pathlib.Path(shutil.which("node")).resolve()
+            self.assertEqual(ast("tool-link", "--tool", "node", "--source", str(node),
+                                 "--confirm-link")["state"], "READY")
+            for label, weights, expected in [
+                ("StaticMorph", [1, 0, 0, 0, 0, 1], False),
+                ("MovingMorph", [1, .5, 1, 1, .5, 1], True),
+            ]:
+                with self.subTest(label=label):
+                    payload = morph_fixture("CUBICSPLINE", weights)
+                    source = home / "inputs" / (label + ".glb")
+                    source.write_bytes(payload)
+                    ast("register", "--asset", label, "--source", str(source), "--checkpoint", "Audit",
+                        "--category", "character", "--sha256", sha256(payload).hexdigest())
+                    job = home / "inputs" / (label + ".json")
+                    job.write_text(json.dumps({"assets": [label]}), encoding="utf-8")
+                    result = ast("run", "--workflow", "WF-ANIMATION", "--input", str(job))
+                    self.assertEqual(result["state"], "REVIEW_REQUIRED")
+                    proof = ast("validate", "--job", result["job_id"])
+                    self.assertEqual(proof["verified"], 1)
+                    manifest = json.loads(pathlib.Path(proof["manifest"]).read_bytes())
+                    report = home / manifest["items"][label]["dir"] / "qa.json"
+                    self.assert_motion(json.loads(report.read_bytes())["result"], expected)

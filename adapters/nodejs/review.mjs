@@ -139,6 +139,47 @@ function motionTimes(tracks){
  }
  return [...samples].sort((a,b)=>a-b);
 }
+// Roots of the derivative of a Hermite segment, in normalized segment time.
+function cubicExtrema(a,b,c){
+ if(a===0)return b===0?[]:[-c/b];
+ const d=b*b-4*a*c;
+ if(d<0)return [];
+ if(d===0)return [-b/(2*a)];
+ // Avoid cancellation for the smaller root.
+ const q=-.5*(b+(b<0?-1:1)*Math.sqrt(d));
+ return [q/a,c/q];
+}
+function morphChanged(track,binding){
+ const cubic=track.createInterpolant.isInterpolantFactoryMethodGLTFCubicSpline===true;
+ const {times,values}=track;
+ const stride=track.getValueSize(), width=cubic?stride/3:stride;
+ const target=THREE.PropertyBinding.findNode(gltf.scene,binding.nodeName);
+ ensure(Number.isSafeInteger(width) && width>0 && width===target?.morphTargetInfluences?.length,
+        'Morph weight count does not match targets');
+ const offset=cubic?width:0, epsilon=1e-5;
+ let changed=false;
+ for(let i=1;i<times.length;i++){
+  const before=(i-1)*stride, after=i*stride, dt=times[i]-times[i-1];
+  for(let k=0;k<width;k++){
+   const first=values[offset+k], end=values[after+offset+k];
+   if(Math.abs(end-first)>epsilon)changed=true;
+   if(!cubic)continue; // LINEAR/STEP cannot exceed the keyframe range.
+   const start=values[before+offset+k];
+   // Only the preceding out tangent and following in tangent affect a segment.
+   const out=values[before+2*width+k]*dt, incoming=values[after+k]*dt;
+   if(out===0 && incoming===0)continue; // Monotone between its endpoints.
+   const delta=end-start;
+   const a=out+incoming-2*delta, b=3*delta-2*out-incoming;
+   for(const u of cubicExtrema(3*a,2*b,out)){
+    if(!(u>0 && u<1))continue;
+    const value=Math.fround(start+u*(out+u*(b+u*a)));
+    ensure(Number.isFinite(value),'Morph interpolation is not finite');
+    if(Math.abs(value-first)>epsilon)changed=true;
+   }
+  }
+ }
+ return changed;
+}
 let moving=0,expressions=0;
 const clips=gltf.animations.map(clip=>{
  ensure(Number.isFinite(clip.duration) && clip.duration>0 && clip.tracks.length && clip.validate(),'Clip hỏng');
@@ -147,9 +188,8 @@ const clips=gltf.animations.map(clip=>{
    ensure(track.values.every(Number.isFinite) &&
           track.times.every((value,i,times)=>Number.isFinite(value) && value>=0 && (i===0 || value>times[i-1])),
           'Dữ liệu clip lỗi');
-   if(!track.name.includes('morphTargetInfluences'))continue;
-   const channels=track.getValueSize();
-   morph=track.values.some((v,i)=>Math.abs(v-track.values[i%channels])>1e-5)||morph;
+   const binding=THREE.PropertyBinding.parseTrackName(track.name);
+   if(binding.propertyName==='morphTargetInfluences')morph=morphChanged(track,binding)||morph;
  }
  const action=mixer.clipAction(clip);
  // The last key is a real pose, not the first pose of a repeated loop.

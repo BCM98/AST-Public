@@ -87,6 +87,17 @@ def status():
             if len(recent)<8:recent.append([s['job_id'],s['workflow'],s['state']])
         except Exception:counts['INVALID']+=1
     return dict(version=VERSION,counts=counts,recent=recent)
+def read_job_input(path):
+    p=within(path,HOME/'inputs')
+    message='Cần job JSON dưới 64 KiB'
+    require(p.suffix=='.json' and p.is_file(),message)
+    # Apply the strict byte limit to the actual content before decoding.
+    limit=64*1024
+    with p.open('rb') as f:
+        raw=f.read(limit)
+    require(len(raw)<limit,message)
+    return json.loads(raw.decode('utf-8-sig'))
+
 def dispatch(a):
     cmd=a.command
     if cmd=='version':return {'AST':VERSION,'distribution':'independent source preview'}
@@ -126,7 +137,7 @@ def dispatch(a):
             wf=next((workflow(item['id']) for item in candidates if item['kind']=='workflows'),None)
             require(wf,'Không khớp workflow')
         require(a.input,'Plan requires a job file under the workspace inputs')
-        opts=parse(wf,read(within(a.input,HOME/'inputs')))
+        opts=parse(wf,read_job_input(a.input))
         sig=signature(wf)
         wf['existing']={n:bool(cached(cache_key(sig,source(n)[1],opts))) for n in opts['assets']}
         wf['available_ram']=psutil.virtual_memory().available
@@ -134,9 +145,7 @@ def dispatch(a):
         return wf
     if cmd in ('run','enqueue'):
         require(a.input and a.workflow,'Cần --workflow và --input')
-        p=within(a.input,HOME/'inputs')
-        require(p.suffix=='.json' and p.is_file() and p.stat().st_size<65536,'Cần job JSON dưới 64 KiB')
-        jid=reserve(a.workflow,read(p),a.agent)
+        jid=reserve(a.workflow,read_job_input(a.input),a.agent)
         return execute(jid) if cmd=='run' else brief(spec_of(find_job(jid))[0])
     if cmd=='drain':
         results=[]

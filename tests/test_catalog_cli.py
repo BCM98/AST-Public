@@ -1,6 +1,7 @@
 from hashlib import sha256
 import json
 import os
+import sqlite3
 from pathlib import Path
 import subprocess
 import sys
@@ -68,6 +69,29 @@ class CatalogCLITests(unittest.TestCase):
         self.assertEqual(self.ast("validate", "--job", good["job_id"])["verified"], 1)
         self.ast("run", "--workflow", "WF-IMAGE", "--input", self.job_input("Bad"), status=2)
 
+    def test_plan_run_enqueue_share_job_file_contract(self):
+        self.register("Good")
+        payload = b'{"assets":["Good"]}'
+        actions = ("plan", "run", "enqueue")
+
+        for filename, size in (("job.txt", len(payload)), ("job.json", 64 * 1024)):
+            job = self.home / "inputs" / filename
+            job.write_bytes(payload.ljust(size, b" "))
+            for action in actions:
+                with self.subTest(action=action, filename=filename, size=size):
+                    err = self.ast(action, "--workflow", "WF-IMAGE", "--input", str(job), status=2)
+                    self.assertEqual(err["state"], "BLOCKED")
+                    self.assertIn("64 KiB", err["error"])
+        self.assertFalse(list((self.home / "workspaces").glob("*/*/state.json")))
+
+        job = self.home / "inputs" / "job.json"
+        # Existing input format permits UTF-8 BOM; the size limit counts bytes.
+        job.write_bytes((b"\xef\xbb\xbf" + payload).ljust(64 * 1024 - 1, b" "))
+        args = ("--workflow", "WF-IMAGE", "--input", str(job))
+        self.assertEqual(self.ast("plan", *args)["id"], "WF-IMAGE")
+        self.assertEqual(self.ast("run", *args)["state"], "REVIEW_REQUIRED")
+        self.assertEqual(self.ast("enqueue", *args)["state"], "QUEUED")
+
     def test_changing_selected_source_invalidates_run_and_receipt(self):
         source = self.register("Pinned")
         args = ("--workflow", "WF-IMAGE", "--input", self.job_input("Pinned"))
@@ -95,6 +119,29 @@ class CatalogCLITests(unittest.TestCase):
             status=2,
         )
         self.assertEqual(bad["state"], "BLOCKED")
+
+
+    def search_test_assets(self):
+        return [r["id"] for r in self.ast("search", "--query", "Test") if r["kind"] == "asset"]
+
+    def test_assets_registered_after_search_are_visible_without_manual_index(self):
+        self.assertEqual(self.search_test_assets(), [])
+        self.register("QuartzA")
+        self.register("QuartzB")
+        self.assertCountEqual(self.search_test_assets(), ["QuartzA", "QuartzB"])
+        self.assertCountEqual(self.search_test_assets(), ["QuartzA", "QuartzB"])
+        self.ast("index")
+        self.register("QuartzC")
+        self.assertCountEqual(self.search_test_assets(), ["QuartzA", "QuartzB", "QuartzC"])
+
+    def test_first_search_repairs_index_from_older_install(self):
+        self.register("QuartzLegacy")
+        self.ast("index")
+        # Old versions had the FTS table but no freshness marker.
+        (self.home / "knowledge" / "search-index-current-v1").unlink(missing_ok=True)
+        with sqlite3.connect(self.home / "knowledge" / "ast.sqlite") as db:
+            db.execute("DELETE FROM search WHERE kind='asset'")
+        self.assertEqual(self.search_test_assets(), ["QuartzLegacy"])
 
 
 if __name__ == "__main__":

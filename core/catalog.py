@@ -57,9 +57,12 @@ def register_asset(name,source_path,checkpoint,sha256,category,license='user-pro
     p=checked_source(Path(source_path))
     require(sha256==digest(p),'Mã băm đăng ký không đúng')
     require(category in ('character','vegetation','mesh','evidence','code','error'),'Nhóm nguồn không hợp lệ')
-    with lock('asset-registration'):
+    with lock('asset-registration',wait=20):
         require(not any(p.stem.casefold()==name.casefold() for p in _asset_records()),'Nguồn đã ghim')
         a=dict(id=name,path=str(p),sha256=sha256,checkpoint=checkpoint,category=category,format=p.suffix.lower(),bytes=p.stat().st_size,origin='Checkpoint đăng ký ngoài',license=str(license)[:120])
+        # Invalidate before publishing the record: even a crash cannot leave
+        # a committed registration hidden behind an apparently current index.
+        _index_marker().unlink(missing_ok=True)
         save(HOME/'asset_registry/extra'/(name+'.json'),a)
     return a
 def exact_binding(label,p,digest_expected,category):
@@ -93,6 +96,9 @@ def parse(wf,options):
         pin=_asset_record(n);require(pin and pin['format'] in wf['input_schema']['extensions'],'Nguồn hoặc định dạng không phù hợp '+n)
         if wf['module']=='variants':require(pin['category']=='vegetation','Biến thể chỉ cho thực vật tĩnh')
     return options
+def _index_marker():
+    return within(HOME/'knowledge/search-index-current-v1')
+
 def _has_index(db):
     return db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='search'").fetchone() is not None
 
@@ -105,19 +111,31 @@ def _rebuild_index(db):
     for n,v in assets().items():
         db.execute('INSERT INTO search VALUES(?,?,?)',(n,'asset',v['category']+' '+v['checkpoint']))
 
+def _index_current(db):
+    # Existing workspaces have no marker, so their first search also repairs
+    # registrations missed by older builds. Subsequent searches avoid a scan.
+    return _index_marker().is_file() and _has_index(db)
+
+def _publish_index(db):
+    # Caller holds asset-registration. Publish the marker only after the
+    # SQLite transaction commits, never for a partial rebuild.
+    _index_marker().unlink(missing_ok=True)
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        _rebuild_index(db)
+    save(_index_marker(),1)
+
 def lookup(q):
     terms=re.findall(r'[\w-]+',q)[:8]
     require(terms,'Thiếu từ khóa')
     with contextlib.closing(sqlite()) as db:
-        if not _has_index(db):
-            with db:
-                db.execute('BEGIN IMMEDIATE')
-                if not _has_index(db):
-                    _rebuild_index(db)
+        if not _index_current(db):
+            with lock('asset-registration',wait=20):
+                if not _index_current(db):
+                    _publish_index(db)
         found=db.execute('SELECT id,kind,substr(info,1,120) FROM search WHERE search MATCH ? ORDER BY rank LIMIT 12',(' AND '.join('"'+w+'"*' for w in terms),)).fetchall()
     return [dict(id=x,kind=y,info=z) for x,y,z in found]
 
 def index():
-    with contextlib.closing(sqlite()) as db, db:
-        db.execute('BEGIN IMMEDIATE')
-        _rebuild_index(db)
+    with lock('asset-registration',wait=20), contextlib.closing(sqlite()) as db:
+        _publish_index(db)
