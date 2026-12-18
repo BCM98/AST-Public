@@ -6,7 +6,7 @@ RequestExecutionLevel user
 !include "WinVer.nsh"
 !include "x64.nsh"
 !include "LogicLib.nsh"
-Name "AST 1.2.0-preview.2 (unsigned Windows draft)"
+Name "AST 1.2.0-preview.3 (unsigned Windows draft)"
 OutFile "@OUT@"
 InstallDir "$LOCALAPPDATA\AST-Preview-1.2"
 SetCompressor /SOLID zlib

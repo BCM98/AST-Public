@@ -1,4 +1,4 @@
-AST 1.2.0-preview.2 Windows x64 Draft. Unsigned preview.
+AST 1.2.0-preview.3 Windows x64 Draft. Unsigned preview.
 Built and statically inspected on Linux Cloud. Unsigned. Native install, launch,
 uninstall, Authenticode, GPU, and real Node download installation were NOT RUN.
 Node and Ripgrep are not included and are never downloaded by Setup. AST can offer either after

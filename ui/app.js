@@ -129,7 +129,9 @@ function paintCatalog(){
  $('refresh-tools').disabled=batchBusy||loadingCatalog;
  const state=batchResult?.state;
  $('toolbox-status').textContent=batchBusy?t('toolbox.working'):state?t('toolbox.result.'+state):'';
- if(batchResult?.tools?.length)$('toolbox-status').append(' '+batchResult.tools.map(x=>x.tool+': '+t('toolbox.state.'+x.state)).join('; '));
+ if(batchResult?.tools?.length)$('toolbox-status').append(' '+batchResult.tools.map(x=>x.tool+': '+t('toolbox.state.'+x.state)+(x.state==='FAILED'&&x.reason?' ['+x.reason+']':'')).join('; '));
+ const checks=Object.entries(batchResult?.self_tests||{});
+ if(checks.length)$('toolbox-status').append(' '+checks.map(([id,result])=>id+': '+result.state).join('; '));
 }
 async function refreshCatalog(){
  loadingCatalog=true;paintCatalog();

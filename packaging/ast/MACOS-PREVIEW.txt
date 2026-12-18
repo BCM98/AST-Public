@@ -1,4 +1,4 @@
-AST Studio 1.2.0-preview.2 · macOS 12+ · BCM98
+AST Studio 1.2.0-preview.3 · macOS 12+ · BCM98
 Bản thử nghiệm / Preview / 预览版
 
 VI — arm64 dành cho Apple Silicon, x86_64 dành cho Intel. Giải nén, kéo AST.app

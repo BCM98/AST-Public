@@ -100,7 +100,7 @@ if declared != (set(paths)-{'AST.ico'}):
  raise ValueError('uninstall payload drift '+repr(sorted(declared^set(paths))[:12]))
 for p in media.rglob('*'):
  if p.is_file():os.utime(p,(1797361659,1797361659))
-setup=output/'AST-1.2.0-preview.2-Windows-x64-Branded-Setup.exe'
+setup=output/'AST-1.2.0-preview.3-Windows-x64-Branded-Setup.exe'
 if any(not re.fullmatch(r'[A-Za-z0-9_./ +-]+',p.as_posix()) for p in (output,HERE)):
  raise ValueError('unsupported NSIS pathname')
 compile_script=(HERE/'ast-draft.nsi.template').read_text().replace('@OUT@',setup.as_posix()).replace('@MEDIA@',media.as_posix()).replace('@CLEAN@',(HERE/'uninstall-fixed.nsh').as_posix()).replace('@SETUP_ICON@',(output/'ast-setup.ico').as_posix())

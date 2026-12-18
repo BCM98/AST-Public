@@ -16,7 +16,7 @@ import urllib.request
 import zipfile
 
 RECIPE = Path(__file__).resolve().parent
-VERSION = "1.2.0-preview.2"
+VERSION = "1.2.0-preview.3"
 GITHUB = "https://github.com/astral-sh/python-build-standalone/releases/download/20261211/"
 PYPI = "https://files.pythonhosted.org/packages/"
 DEPS = {
@@ -119,7 +119,7 @@ def build(repo, revision, tree, assets, output, arch, icons):
     add(base+"Info.plist", plistlib.dumps(dict(
         CFBundleDisplayName="AST Studio", CFBundleName="AST", CFBundleExecutable="AST", CFBundleIconFile="AST.icns",
         CFBundleIdentifier="io.github.bcm98.ast.preview", CFBundleInfoDictionaryVersion="6.0",
-        CFBundlePackageType="APPL", CFBundleShortVersionString="1.2.0", CFBundleVersion="120.2",
+        CFBundlePackageType="APPL", CFBundleShortVersionString="1.2.0", CFBundleVersion="120.3",
         LSMinimumSystemVersion="12.0", LSUIElement=True,
         NSHumanReadableCopyright="AST Preview | Apache-2.0; third-party software under separate terms.")))
     add(base+"MacOS/AST", compile_launcher(arch, assets), True)

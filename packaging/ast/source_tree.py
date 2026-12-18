@@ -23,7 +23,7 @@ def collect(repo, rev, tree):
         if name not in allowed or mode not in ("100644","100755") or kind!="blob":
             raise ValueError("Review runtime path: " + name)
         files[name]=git("cat-file","blob",oid)
-    if set(files)!=allowed or files["VERSION"].strip()!=b"1.2.0-preview.2":
+    if set(files)!=allowed or files["VERSION"].strip()!=b"1.2.0-preview.3":
         raise ValueError("Review changed runtime paths/version")
     if files["ui/index.html"].count(b'class="brand-title"')!=1:
         raise ValueError("Missing reviewed branding")

@@ -7,7 +7,7 @@ const vm = require('node:vm');
 
 const node = () => ({
   value: '', files: [], dataset: {},
-  addEventListener() {}, append() {}, focus() {}, setAttribute() {},
+  addEventListener() {}, append(...children) { this.textContent = (this.textContent || '') + children.filter(x => typeof x === 'string').join(''); }, focus() {}, setAttribute() {},
   replaceChildren(...children) {this.children = children;},
   showModal() {this.open = true;},
   close() {this.open = false;},
@@ -118,6 +118,11 @@ vm.runInContext(source, context, {filename: 'ui/app.js'});
   const readyLabel = 'toolbox.result.ALREADY_READY';
   for (const locale of ['vi', 'en', 'zh-Hans']) assert.ok(context.localeFixture[locale][readyLabel]);
   assert.equal(element('toolbox-status').textContent, context.localeFixture.vi[readyLabel]);
+
+  vm.runInContext("batchResult={state:'PARTIAL',tools:[{tool:'node',state:'FAILED',reason:'DOWNLOAD_SHA_MISMATCH'},{tool:'rg',state:'READY'}],self_tests:{'WF-GAMEPLAY':{state:'DONE'}}}; paintCatalog()", context);
+  assert.ok(element('toolbox-status').textContent.startsWith(context.localeFixture.vi['toolbox.result.PARTIAL']));
+  assert.match(element('toolbox-status').textContent, /DOWNLOAD_SHA_MISMATCH/);
+  assert.match(element('toolbox-status').textContent, /WF-GAMEPLAY: DONE/);
 
   context.catalogFixture.rows[0].state = context.catalogFixture.rows[1].state = 'READY';
   vm.runInContext('paintCatalog()', context);
