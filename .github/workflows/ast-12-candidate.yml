@@ -1,8 +1,7 @@
-name: AST 1.2 Preview 3 exact packages
+name: AST 1.2 Preview 3 exact Windows installer
 'on':
   push:
     branches: ['release/ast-1.2.0-preview.3','publish/ast-1.2.0-preview.3']
-  create: {}
 concurrency:
   group: ast-p3-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
@@ -10,13 +9,13 @@ permissions:
   contents: read
 jobs:
   build:
-    if: github.repository == 'BCM98/AST-Public' && github.event.repository.id == 1498232762 && (github.event_name == 'push' || github.event.ref_type == 'branch') && (github.ref == 'refs/heads/release/ast-1.2.0-preview.3' || github.ref == 'refs/heads/publish/ast-1.2.0-preview.3') && !github.event.deleted
+    if: github.repository == 'BCM98/AST-Public' && github.event.repository.id == 1498232762 && github.event_name == 'push' && (github.ref == 'refs/heads/release/ast-1.2.0-preview.3' || github.ref == 'refs/heads/publish/ast-1.2.0-preview.3') && !github.event.deleted
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        target: [win, arm64, x86_64]
+        target: [win]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: {persist-credentials: false}
@@ -36,8 +35,6 @@ jobs:
       matrix:
         include:
           - {target: win, host: windows-2022}
-          - {target: arm64, host: macos-15}
-          - {target: x86_64, host: macos-15-intel}
     runs-on: ${{ matrix.host }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -60,22 +57,8 @@ jobs:
           $setup=Join-Path $pkg $name
           if ((Get-Item -LiteralPath $setup).Length -ne $r.bytes){throw 'Wrong package length'}
           ./packaging/ast/qa/host.ps1 -Setup $setup -ExpectedHash $r.sha256 -Worker (Resolve-Path ./packaging/ast/qa/worker.ps1) -VendorMode all
-      - name: Verify and execute exact package on matching Mac
-        if: matrix.target != 'win'
-        env: {TARGET: '${{ matrix.target }}'}
-        run: |
-          set -euo pipefail
-          pkg="$RUNNER_TEMP/packages"
-          name="AST-1.2.0-preview.3-macOS-$TARGET-Preview.zip"
-          tree=$(git rev-parse 'HEAD^{tree}')
-          test "$(jq -r .commit "$pkg/$TARGET.json")" = "$GITHUB_SHA"
-          test "$(jq -r .tree "$pkg/$TARGET.json")" = "$tree"
-          test "$(jq -r .target "$pkg/$TARGET.json")" = "$TARGET"
-          test "$(jq -r .file "$pkg/$TARGET.json")" = "$name"
-          test "$(shasum -a256 "$pkg/$name" | awk '{print $1}')" = "$(jq -r .sha256 "$pkg/$TARGET.json")"
-          python3 -B packaging/ast/qa/mac.py "$pkg/$name" "$TARGET" "$GITHUB_SHA" "$tree"
   publish:
-    if: github.ref == 'refs/heads/publish/ast-1.2.0-preview.3' && (github.event_name == 'push' || github.event_name == 'create') && !github.event.deleted
+    if: github.ref == 'refs/heads/publish/ast-1.2.0-preview.3' && github.event_name == 'push' && !github.event.deleted
     needs: [build, native]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -88,6 +71,6 @@ jobs:
         with:
           pattern: candidate-*
           path: ${{ runner.temp }}/exact-packages
-      - name: Release only these native-tested bytes on current public main
+      - name: Publish only this Windows-tested installer on current public main
         env: {GH_TOKEN: '${{ github.token }}'}
         run: python3 -B packaging/ast/qa/release.py "$RUNNER_TEMP/exact-packages"

@@ -14,7 +14,7 @@ $actual=(Get-FileHash -LiteralPath $Setup -Algorithm SHA256).Hash.ToLowerInvaria
 if ($actual -cne $ExpectedHash.ToLowerInvariant()) { throw 'Candidate digest not approved by independent stage check.' }
 $ref=$ExpectedHash.ToLowerInvariant()
 if ($env:GITHUB_REPOSITORY -cne 'BCM98/AST-Public' -or $env:RUNNER_ARCH -cne 'X64' -or
-    $env:GITHUB_EVENT_NAME -cnotin @('push','create') -or $VendorMode -cne 'all' -or
+    $env:GITHUB_EVENT_NAME -cne 'push' -or $VendorMode -cne 'all' -or
     $env:GITHUB_REF -cnotin @('refs/heads/release/ast-1.2.0-preview.3','refs/heads/publish/ast-1.2.0-preview.3') -or
     $ref -cnotmatch '^[0-9a-f]{64}$' -or $env:GITHUB_SHA -cnotmatch '^[0-9a-f]{40}$' -or $env:AST_QA_TREE -cnotmatch '^[0-9a-f]{40}$') {
   throw 'Wrong GitHub runner, candidate, or ref'

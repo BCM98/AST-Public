@@ -1,15 +1,15 @@
-"""Publish only three current-job binaries of this single release; never replace an old release."""
+"""Publish only the native-tested Windows installer of this single release; never replace an old release."""
 import hashlib,json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 TAG="v1.2.0-preview.3";REPO="BCM98/AST-Public"
-NAMES={"win":"AST-1.2.0-preview.3-Windows-x64-Branded-Setup.exe",**{a:f"AST-1.2.0-preview.3-macOS-{a}-Preview.zip" for a in ("arm64","x86_64")}}
+NAMES={"win":"AST-1.2.0-preview.3-Windows-x64-Branded-Setup.exe"}
 def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 def req(ok,msg):
     if not ok:raise ValueError(msg)
 def run(*args):return subprocess.check_output(args,text=True).strip()
 def main(root):
     commit=os.environ["GITHUB_SHA"];tree=run("git","rev-parse","HEAD^{tree}")
-    req(os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_REPOSITORY")==REPO and os.environ.get("GITHUB_REF")=="refs/heads/publish/ast-1.2.0-preview.3" and os.environ.get("GITHUB_EVENT_NAME") in ("push","create"),"wrong trigger")
+    req(os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_REPOSITORY")==REPO and os.environ.get("GITHUB_REF")=="refs/heads/publish/ast-1.2.0-preview.3" and os.environ.get("GITHUB_EVENT_NAME")=="push","wrong trigger")
     req(run("git","rev-parse","HEAD")==commit and re.fullmatch(r"[a-f0-9]{40}",commit),"wrong source")
     req(run("gh","api",f"repos/{REPO}/branches/main","--jq",".commit.sha")==commit,"tag not exact public main")
     req(Path("VERSION").read_text().strip()=="1.2.0-preview.3","wrong version")
@@ -29,7 +29,7 @@ def main(root):
         t=Path(td);sums=t/"SHA256SUMS.txt";sums.write_text("".join(f"{sha(p)}  {p.name}\n" for p in sorted(files)))
         files.append(sums)
         notes=("AST 1.2 Preview 3: Đào Nguyên 3D, optional GitHub star, and scoped tool setup. "
-               "Unsigned Windows x64 installer and unsigned/unnotarized macOS app archives. "
+               "Unsigned Windows x64 installer. Previous macOS links remain separate and unchanged. "
                "Never bypass OS warnings. Existing installations and third-party editors are not silently replaced.\n"
                f"Source commit: {commit}; Git tree: {tree}. Native checks: https://github.com/{REPO}/actions/runs/"+os.environ["GITHUB_RUN_ID"])
         req(run("gh","api",f"repos/{REPO}/branches/main","--jq",".commit.sha")==commit,"main changed before creating tag")
