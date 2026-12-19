@@ -10,29 +10,33 @@ AST chia công việc theo vai trò, đầu vào, công cụ và tiêu chí ki�
 
 [Giới thiệu đầy đủ](docs/INTRODUCTION.vi.md) · [POM cho tác nhân AI](docs/AI_AGENT_GUIDE.md) · [Luồng và skill sản xuất](docs/WORKFLOW_SKILLS.md)
 
-## AST 1.2 · Preview 3: map cổ trang bán hiện thực
+## Tải AST 1.2 Preview 3
 
-Mở **Studio → Map 3D** và chọn cảnh Đào Nguyên. Preset mỹ thuật (ánh sáng, sương, nước, mật độ cây và seed) đi kèm ứng dụng; có thể lưu ra JSON để dùng lại cho map khác mà không ghi đè bố cục. Có cảnh hồ sen **50 × 50 m** và bản đồ **512 × 512 m**. Đồ họa là cảnh Three.js/WebGL2 dựng thật, không phải ảnh AI hoặc cam kết ảnh thật.
+**Windows x64:** [Tải bộ cài .exe](https://github.com/BCM98/AST-Public/releases/download/v1.2.0-preview.3/AST-1.2.0-preview.3-Windows-x64-Branded-Setup.exe) · [SHA-256 và ghi chú phát hành](https://github.com/BCM98/AST-Public/releases/tag/v1.2.0-preview.3) · [Mã nguồn bản này](https://github.com/BCM98/AST-Public/tree/0ec22cc9859be2d7d4ac54f5d7c3d36d1c55c5e0)
 
-Trong Studio trên Windows x64, nút cài các thành phần còn thiếu áp dụng cho danh sách đã hiện trên màn hình. Python, Pillow, psutil và Three.js đã nằm trong bộ cài; chỉ Node.js và Ripgrep cần tải nếu còn thiếu. Không tự cài công cụ ngoài danh sách, không yêu cầu quyền quản trị, không tự đăng nhập hay gắn sao GitHub. Người muốn ủng hộ có thể mở trang dự án và chọn **Star** trên GitHub, hoặc ẩn lời mời.
+Bản thử Windows chưa ký số. Không tắt SmartScreen hoặc bỏ qua cảnh báo hệ điều hành. Tự cập nhật chưa bật.
 
-## Tải AST
+![Góc bờ sen của Liên Trì 50 × 50 m, render trực tiếp trong AST](https://raw.githubusercontent.com/BCM98/AST-Public/main/docs/images/dao-nguyen-50m-bo-sen.webp)
 
-| Phiên bản | Tệp tải |
+*Liên Trì 50 × 50 m, chụp trực tiếp từ luồng Map 3D của AST ở mức Cao.*
+
+### Tính năng mới
+
+- **Map 3D cổ trang bán hiện thực:** mở Studio → Map 3D để dùng sẵn Đào Nguyên, với hồ sen 50 × 50 m và bản đồ 512 × 512 m. Lưu hoặc áp lại preset ánh sáng, sương, nước, cây và seed mà không ghi đè bố cục, góc máy hay lộ trình.
+- **Xưởng VFX, SFX và UI:** chỉnh hiệu ứng, tạo âm thanh và thử giao diện trong Studio; lưu cấu hình để dùng lại.
+- **Đóng gói cảnh cho Unity:** xuất lưới địa hình, cầu, vật thể cảnh và dữ liệu va chạm/tuyến đường. Cần kiểm Play Mode trong dự án Unity của bạn.
+- **Cài công cụ một lần đồng ý (Windows x64):** Python, Pillow, psutil và Three.js đã đi kèm. AST hiển thị Node.js và Ripgrep nếu thiếu, tải và kiểm lại sau một lần đồng ý.
+- **Ủng hộ GitHub:** lời mời sao là tùy chọn, có thể ẩn; AST không tự đăng nhập hay tự tặng sao.
+
+### Bản cũ và tải cho macOS
+
+| Nền tảng | Bản Preview 2 vẫn giữ nguyên |
 | --- | --- |
-| 1.2.0-preview.2 | [Tải ZIP mã nguồn](https://codeload.github.com/BCM98/AST-Public/zip/2489c613cb99a301d9af2c935c3bd024bde66cf9) |
+| Windows x64 | [Bộ cài dự phòng](https://github.com/BCM98/AST-Public/releases/download/v1.2.0-preview.2-main.1/AST-1.2.0-preview.2-Windows-x64-Branded-Setup.exe) |
+| macOS Apple Silicon | [Tải ZIP](https://github.com/BCM98/AST-Public/releases/download/v1.2.0-preview.2-main.1/AST-1.2.0-preview.2-macOS-arm64-Preview.zip) |
+| macOS Intel | [Tải ZIP](https://github.com/BCM98/AST-Public/releases/download/v1.2.0-preview.2-main.1/AST-1.2.0-preview.2-macOS-x86_64-Preview.zip) |
 
-### Bộ cài công khai 1.2.0-preview.2 (ảnh chụp mã nguồn `2489c613`)
-
-| Nền tảng | Tải trực tiếp |
-| --- | --- |
-| Windows x64 | [Tải bộ cài .exe](https://github.com/BCM98/AST-Public/releases/download/v1.2.0-preview.2-main.1/AST-1.2.0-preview.2-Windows-x64-Branded-Setup.exe) |
-| macOS Apple Silicon (ARM64) | [Tải ZIP](https://github.com/BCM98/AST-Public/releases/download/v1.2.0-preview.2-main.1/AST-1.2.0-preview.2-macOS-arm64-Preview.zip) |
-| macOS Intel (x86_64) | [Tải ZIP](https://github.com/BCM98/AST-Public/releases/download/v1.2.0-preview.2-main.1/AST-1.2.0-preview.2-macOS-x86_64-Preview.zip) |
-
-**Các bộ cài trên không được dựng từ HEAD hiện tại của `main`.** Chúng chưa có thay đổi mở trình duyệt từ lối tắt ở các commit sau; kết quả kiểm thử của bộ cài đã phát hành không xác nhận những thay đổi mới. Muốn xem mã nguồn mới hơn, mở [nhánh `main`](https://github.com/BCM98/AST-Public/tree/main).
-
-**Bản thử chưa ký số, không phải bản ổn định.** Tự cập nhật chưa bật. Xem SHA-256, phạm vi kiểm thử và lưu ý cài đặt tại [trang phát hành](https://github.com/BCM98/AST-Public/releases/tag/v1.2.0-preview.2-main.1).
+Hai gói macOS trên chưa có các tính năng Preview 3. [Ghi chú Preview 2](https://github.com/BCM98/AST-Public/releases/tag/v1.2.0-preview.2-main.1).
 
 ## AST có gì?
 

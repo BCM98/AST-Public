@@ -11,7 +11,8 @@ def collect(repo, rev, tree):
         raise ValueError("Git identity mismatch")
     allowed=set(Path(__file__).with_name("runtime-paths.txt").read_text(encoding="ascii").splitlines())
     allowed_changes={"docs/BRANDING.md", "tools/build_brand_icons.py",
-                     ".github/workflows/ast-12-candidate.yml"}
+                     ".github/workflows/ast-12-candidate.yml",
+                     "docs/images/dao-nguyen-50m-bo-sen.webp"}
     files={}
     for entry in git("ls-tree","-rz",rev).split(bytes([0])):
         if not entry:
