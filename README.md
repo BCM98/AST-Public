@@ -82,7 +82,7 @@ Mở địa chỉ cục bộ được in trên cùng máy; không chia sẻ URL 
 Trong Studio, **Cập nhật AST** tách hai lựa chọn mặc định tắt: tự tải bản ổn định và tự cài sau khi thoát. Kiểm tra thủ công không tự cho phép cài. Chỉ dùng chữ ký phát hành đã xác minh. **Bản 1.2.0-preview.2 chưa gắn khóa của nhà phát hành**: các lựa chọn bị vô hiệu, không kiểm tra mạng hay tự chạy tệp. Bản trước chưa có bộ kết nối cần nâng cấp lần đầu bằng tay. [Quy trình xác minh và phát hành](docs/UPDATES.md).
 
 ## Xưởng sáng tạo cục bộ
-Dựng bản đồ **Đào Nguyên 512 × 512 mét** (64 × 64 ô × 8 m); chỉnh hồ sen GLSL, lưu preset hình ảnh, làm VFX, tổng hợp SFX và thiết kế HUD. Dùng **Tham vấn hình ảnh** để xem lệnh vẽ và tam giác gửi thật, không phải điểm thẩm mỹ. Bàn giao Unity hỗ trợ khối va chạm của map nhỏ, quy hoạch 512 m không collider, và WAV, chưa chạy Editor native. Xem [hướng dẫn chạy bản nguồn](docs/PRODUCTION_LOTUS.md). Không có trong bộ cài Preview 2.
+Dựng bản đồ **Đào Nguyên 512 × 512 mét** (64 × 64 ô × 8 m); chỉnh hồ sen GLSL, lưu preset hình ảnh, làm VFX, tổng hợp SFX và thiết kế HUD. Dùng **Tham vấn hình ảnh** để xem lệnh vẽ và tam giác gửi thật, không phải điểm thẩm mỹ. Bàn giao Unity hỗ trợ map nhỏ, quy hoạch 512 m, cảnh mesh 512 m và WAV; chưa chạy Editor native. Xem [hướng dẫn chạy bản nguồn](docs/PRODUCTION_LOTUS.md). Không có trong bộ cài Preview 2.
 
 **Thử ngay từ bản nguồn** (cần Python; trình xem dùng WebGL2):
 ```sh
@@ -91,3 +91,7 @@ python dao-nguyen-512/serve-preview.py --verify
 python dao-nguyen-512/serve-preview.py
 ```
 Dùng một thư mục đầu ra mới. Lệnh thứ hai kiểm tra các tệp của gói offline và thoát, không mở cổng; `PASS` chỉ xác nhận dữ liệu khớp bản kê, không xác nhận mỹ thuật, tốc độ hay chữ ký phát hành. Lệnh cuối in địa chỉ mở trên cùng máy.
+
+
+### Bàn giao cảnh 3D thật sang Unity
+Trong map 512 m, mở **Sửa bản đồ → Xuất cảnh 3D cho Unity**. ZIP chứa địa hình từ mesh Three.js, cầu gỗ, một số đạo cụ, dữ liệu lưới, điểm đầu/đích và các giá trị điều khiển theo mét. Cầu và đất khô có collider riêng; nước không có collider. Sau khi tự cài trình nhập và bộ Playtest một lần, giải nén ZIP vào ASTInbox rồi chọn gói trong Unity để tạo cảnh thử mới; không ghi lên scene đang mở. Shader GLSL, texture và phần lớn cây cỏ không được chuyển nguyên vẹn. [Cách cài và phạm vi bàn giao](docs/UNITY_BRIDGE.md). Unity Editor native chưa chạy kiểm chứng.

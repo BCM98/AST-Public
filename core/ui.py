@@ -26,6 +26,8 @@ MAP_ASSETS = {
     'ui/production/unity.html': 'text/html',
     'ui/production/unity.mjs': 'text/javascript',
     'unity/Editor/ASTBridgeImporter.cs': 'application/octet-stream',
+    'unity/Runtime/ASTMapWalkTest.cs': 'application/octet-stream',
+    'ui/map3d/quality-unity-scene.mjs': 'text/javascript',
     'docs/UNITY_BRIDGE.md': 'text/plain',
     'ui/production/index.html': 'text/html',
     'ui/production/vfx.html': 'text/html',
@@ -284,7 +286,7 @@ def main(open_browser=False):
                 return
             if map3d_preview and key in MAP_ASSETS:
                 if not (ROOT / key).is_file(): return self.json({"error":"NOT_FOUND"},404)
-                return self.send((ROOT / key).read_bytes(), MAP_ASSETS[key],download=Path(key).name if key in {"unity/Editor/ASTBridgeImporter.cs","docs/UNITY_BRIDGE.md"} else None)
+                return self.send((ROOT / key).read_bytes(), MAP_ASSETS[key],download=Path(key).name if key in {"unity/Editor/ASTBridgeImporter.cs","unity/Runtime/ASTMapWalkTest.cs","docs/UNITY_BRIDGE.md"} else None)
             if key=="guide":return self.send((ROOT/"docs"/"AI_AGENT_GUIDE.md").read_bytes(),"text/plain")
             if key=="api/locale":
                 user=read(locale).get("locale") if locale.is_file() else "vi"

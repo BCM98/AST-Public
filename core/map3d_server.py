@@ -13,6 +13,8 @@ FILES = {
     '/ui/production/unity.html': 'text/html',
     '/ui/production/unity.mjs': 'text/javascript',
     '/unity/Editor/ASTBridgeImporter.cs': 'application/octet-stream',
+    '/unity/Runtime/ASTMapWalkTest.cs': 'application/octet-stream',
+    '/ui/map3d/quality-unity-scene.mjs': 'text/javascript',
     '/docs/UNITY_BRIDGE.md': 'text/plain',
     '/ui/production/index.html': 'text/html',
     '/ui/production/vfx.html': 'text/html',

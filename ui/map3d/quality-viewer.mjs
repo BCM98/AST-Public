@@ -9,7 +9,7 @@ import {evaluateVisualSettings} from './quality-guidance.mjs';
 import {captureArtPreset,planArtApplication} from './quality-preset.mjs';
 import {installArtControls} from './quality-art-controls.mjs';
 let wetApi=null,sectorTrees=null,sectorLake=null,sectorKey=null,sectorCount=0;
-let isWorld512=false,worldForm=null,worldGroup=null,worldApi=null,worldMap=null,worldRouteLayer=null,worldFogNear=.0128,artControls,orbitCustom=false,storedCamera=null;
+let isWorld512=false,worldForm=null,worldGroup=null,worldApi=null,worldMap=null,worldBaseline=null,worldRouteLayer=null,worldFogNear=.0128,artControls,orbitCustom=false,storedCamera=null;
 const outerKeys=new Set(['overview','lookout','pass','wetland','terrace']);
 function worldSurface(x,z){if(worldGroup?.userData.surface)return worldGroup.userData.surface(x,z);if(x>=-46&&x<=81&&z>=-42&&z<=59)return terrainHeight(x,z);return worldApi.sampleWorldHeight(x,z,{seed:profile.seed,terrainHeight})}
 function dropSector(){if(sectorLake){sectorLake.dispose();sectorLake=null}if(sectorTrees){sectorTrees.removeFromParent();sectorTrees.userData.dispose?.();sectorTrees=null}sectorKey=null;sectorCount=0;}
@@ -111,6 +111,12 @@ function setEditor(b){if(isWorld512&&worldForm){if(b){artControls?.close();if(ad
 function togglePause(){paused=!paused;$('#pause').setAttribute('aria-pressed',String(paused));$('#pause').textContent=paused?'Chạy nước':'Dừng nước';drawRequested()}
 async function readJson(f){if(!f||f.size>32768)throw Error('Tệp phải nhỏ hơn 32 KiB.');return JSON.parse((await f.text()).replace(/^\uFEFF/,''));}
 function download(o,n){const url=URL.createObjectURL(new Blob([JSON.stringify(o,null,2)+'\n'],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(url),4000)}
+async function exportUnity3D(recipe){
+ const {makeUnityScene}=await import('./quality-unity-scene.mjs');
+ const packet=await makeUnityScene({recipe,baseline:worldBaseline,world:worldGroup,land,bridge,water,profile});
+ const url=URL.createObjectURL(packet.zip()),a=document.createElement('a');a.href=url;a.download=packet.manifest.id+'.zip';a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),4000);return packet.manifest.id;
+}
 function sendUnityMap(source,mode){
  if(!source)throw Error('Chưa tải xong lưới map.');
  try{
@@ -134,8 +140,8 @@ async function main(){
  if(cfg.schema!=='ast.map3d.viewer/1'||!['lotus','lotus512'].includes(cfg.world))throw Error('Preset không được hỗ trợ.');
  isWorld512=location.hash==='#lotus512'||(location.hash!=='#lotus'&&cfg.world==='lotus512');
  if(isWorld512){
-  [worldApi,wetApi]=await Promise.all([import('./quality-world512.mjs'),import('./quality-wetland512.mjs')]);Object.assign(rotations,worldApi.WORLD512_VIEWS);rotations.overview=[[431,435,431],[16,2,16]];const [gridMod,wr]=await Promise.all([import('./quality-grid512.mjs'),fetch('../../examples/map3d/lotus512.json')]);if(!wr.ok)throw Error('Thiếu công thức 512 m.');worldMap=await wr.json();cam.far=1800;sky.scale.setScalar(7);document.body.classList.add('world512');$('#world-nav').hidden=false;view.dataset.worldSize='512x512';view.dataset.cellSize='8';view.dataset.worldBounds='-240,-240;272,272';const css=document.createElement('link');css.rel='stylesheet';css.href='./quality-grid512.css';document.head.append(css);
-  worldForm=gridMod.mountWorldGrid($('#world-grid'),{recipe:worldMap,onSendUnity:r=>sendUnityMap(r,'plan512'),onChange:r=>{worldMap=r;if(worldForm){$('#map-title').textContent=r.name;worldRoute()}},onFocus:({x,z})=>{setEditor(false);const h=worldSurface(x,z);rotations.focus=[[x+12,h+10,z+14],[x,h+1,z]];cameraShot('focus');orbitCustom=true;view.dataset.zone='focus';S.fog.density=.0042;}});
+  [worldApi,wetApi]=await Promise.all([import('./quality-world512.mjs'),import('./quality-wetland512.mjs')]);Object.assign(rotations,worldApi.WORLD512_VIEWS);rotations.overview=[[431,435,431],[16,2,16]];const [gridMod,wr]=await Promise.all([import('./quality-grid512.mjs'),fetch('../../examples/map3d/lotus512.json')]);if(!wr.ok)throw Error('Thiếu công thức 512 m.');worldMap=await wr.json();worldBaseline=worldMap;cam.far=1800;sky.scale.setScalar(7);document.body.classList.add('world512');$('#world-nav').hidden=false;view.dataset.worldSize='512x512';view.dataset.cellSize='8';view.dataset.worldBounds='-240,-240;272,272';const css=document.createElement('link');css.rel='stylesheet';css.href='./quality-grid512.css';document.head.append(css);
+  worldForm=gridMod.mountWorldGrid($('#world-grid'),{recipe:worldMap,onSendUnity:r=>sendUnityMap(r,'plan512'),onExport3D:exportUnity3D,onChange:r=>{worldMap=r;if(worldForm){$('#map-title').textContent=r.name;worldRoute()}},onFocus:({x,z})=>{setEditor(false);const h=worldSurface(x,z);rotations.focus=[[x+12,h+10,z+14],[x,h+1,z]];cameraShot('focus');orbitCustom=true;view.dataset.zone='focus';S.fog.density=.0042;}});
   worldForm.setOpen(false);$('#world-grid').addEventListener('worldgridclose',()=>{editor=false;$('#edit').setAttribute('aria-pressed','false')});for(const b of all('[data-world-cam]'))b.onclick=()=>{setEditor(false);cameraShot(b.dataset.worldCam)};
  }
  const [sceneR,mapR]=await Promise.all([fetch('../../examples/map3d/'+(isWorld512?'lotus512-profile.json':'lotus-style.json')),fetch('../../examples/map3d/lotus.json')]);if(!sceneR.ok||!mapR.ok)throw Error('Thiếu tệp cấu hình mẫu.');profile=strictProfile(await sceneR.json());map=strictRecipe(await mapR.json());

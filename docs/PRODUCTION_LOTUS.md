@@ -21,7 +21,7 @@ Công cụ thực nghiệm không sửa main/release; chưa kiểm bộ cài Win
 Trong Map chọn **Tham vấn hình ảnh**, chuyển Nhẹ/Cân bằng/Cao và thử Bờ sen/Mặt cầu. Các lệnh vẽ và tam giác được đọc từ Three.js cho một khung đang vẽ (có thể gồm bóng hoặc pass phản chiếu), không phải số tam giác duy nhất hoặc nhìn thấy. CPU p50/p90 tính thời gian gửi lệnh vẽ, không phải thời gian GPU hoặc FPS. Thông số sương, ánh sáng, cây, nước, vị trí/điểm nhìn và các gợi ý duyệt hình phải được so tại cùng góc và kích thước. Không có điểm “đẹp”. Phong cách cảnh hiện là thủ tục stylized; không hứa ngang ảnh tham chiếu.
 
 ### Bàn giao Unity (thử nghiệm)
-Trong Sửa bản đồ chọn **Gửi sang Unity**, hoặc dùng nút tại xưởng âm thanh để chuyển WAV vừa tổng hợp. Xem [hướng dẫn](UNITY_BRIDGE.md) trước khi chọn thư mục và xác nhận. Chỉ bàn giao bố cục, điểm đường, WAV và va chạm của map nhỏ; không chuyển mesh trang trí, shader, VFX hay HUD. Unity Editor native: NOT_RUN.
+Trong Sửa bản đồ chọn **Gửi sang Unity**, hoặc dùng nút tại xưởng âm thanh để chuyển WAV vừa tổng hợp. Xem [hướng dẫn](UNITY_BRIDGE.md) trước khi chọn thư mục và xác nhận. Nút quy hoạch cũ chỉ gửi bố cục và mốc; WAV có luồng riêng. Nút **Xuất cảnh 3D cho Unity** trong lưới 512 m lấy địa hình, cầu, một số đá/cọc/cây, collider đất khô/cầu và dữ liệu, nhưng không chuyển shader GLSL, texture, VFX hay HUD. Unity Editor native: NOT_RUN.
 
 
 ### Preset hình ảnh lưu được
@@ -29,7 +29,7 @@ Mở **Preset hình ảnh** ở góc đang muốn giữ, chỉnh seed/mật đ�
 
 
 ### Dựng Map · Thung Lũng Đào Nguyên 512 × 512 mét
-Trong **AST Studio → Dựng Map** chọn bản 512 m. Từ mã nguồn có thể chạy `python launcher.py map3d-preview --preset lotus512 --output dao-nguyen-512`, sau đó `python dao-nguyen-512/serve-preview.py`. Phạm vi X/Z là −240 đến +272 mét: 64×64 ô, 8 m mỗi ô, *không* phải 512×512 ô. Cảnh ngoài gồm các khu địa hình/chặng ngắm, trung tâm là hồ sen dựng chi tiết cao hơn; không phải 262.144 đối tượng và không có chứng nhận chạy game. Nút khám phá chuyển giữa các camera thực cách nhau hàng trăm mét. **Sửa bản đồ** sửa lưới ngữ nghĩa, lưu/mở JSON và định vị camera tại ô. Tuyến là 4 hướng trên lưới, không phải thử va chạm 3D; bố cục trang trí không tự sinh lại từ mọi chướng ngại trên lưới. Bộ Unity chuyển lưới quy hoạch 512 m đang sửa, giữ gốc tọa độ, Spawn, Goal và tuyến; **không chuyển địa hình, vật lý hay mỹ thuật của cảnh 512 m**.
+Trong **AST Studio → Dựng Map** chọn bản 512 m. Từ mã nguồn có thể chạy `python launcher.py map3d-preview --preset lotus512 --output dao-nguyen-512`, sau đó `python dao-nguyen-512/serve-preview.py`. Phạm vi X/Z là −240 đến +272 mét: 64×64 ô, 8 m mỗi ô, *không* phải 512×512 ô. Cảnh ngoài gồm các khu địa hình/chặng ngắm, trung tâm là hồ sen dựng chi tiết cao hơn; không phải 262.144 đối tượng và không có chứng nhận chạy game. Nút khám phá chuyển giữa các camera thực cách nhau hàng trăm mét. **Sửa bản đồ** sửa lưới ngữ nghĩa, lưu/mở JSON và định vị camera tại ô. Tuyến là 4 hướng trên lưới, không phải thử va chạm 3D; bố cục trang trí không tự sinh lại từ mọi chướng ngại trên lưới. Nút quy hoạch cũ chỉ chuyển lưới đang sửa, gốc tọa độ, Spawn, Goal và tuyến; nút **Xuất cảnh 3D cho Unity** bàn giao thêm mesh và collider như trên.
 
 
 ### Chuyển gói sang máy khác

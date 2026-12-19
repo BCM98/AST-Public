@@ -61,7 +61,7 @@ function save(doc,text){
  const u=URL.createObjectURL(new Blob([text],{type:'application/json;charset=utf-8'})),a=doc.createElement('a');
  a.href=u;a.download='ast-world512.map3d.json';doc.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
 }
-export function mountWorldGrid(target,{recipe,onChange,onFocus,onSendUnity}={}){
+export function mountWorldGrid(target,{recipe,onChange,onFocus,onSendUnity,onExport3D}={}){
  if(!target?.ownerDocument)throw Error('Cần vùng giao diện World 512.');
  const doc=target.ownerDocument; let map=validateWorldRecipe(recipe),route=routeFor(map.grid),selected=indices(map),brush='.',dirty=true;
  target.classList.add('hud','world-grid-512');
@@ -101,6 +101,14 @@ export function mountWorldGrid(target,{recipe,onChange,onFocus,onSendUnity}={}){
   const send=add(doc,actions,'button',null,'Gửi quy hoạch 512 m sang Unity');
   send.type='button';send.id='unity-send512';
   send.addEventListener('click',()=>{try{onSendUnity(clone(map));}catch(e){say(e.message,true);}});
+ }
+ if(typeof onExport3D==='function'){
+  const export3d=add(doc,actions,'button',null,'Xuất cảnh 3D cho Unity');export3d.id='unity-export3d512';export3d.type='button';
+  export3d.addEventListener('click',async()=>{
+   if(export3d.disabled)return;export3d.disabled=true;
+   try{say('Đang chuẩn bị mesh, collider riêng và dữ liệu…');const id=await onExport3D(clone(map));say('Đã xuất '+id+'.zip · cần Unity Editor để nhập và chạy thử.');}
+   catch(e){say(e.message,true);}finally{export3d.disabled=false;}
+  });
  }
  const status=add(doc,target,'p','wg-status');status.id='wg512-status';status.setAttribute('role','status');
  function say(t,error=false){status.textContent=t;status.dataset.error=String(error);}

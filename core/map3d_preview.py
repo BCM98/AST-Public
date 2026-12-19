@@ -34,6 +34,8 @@ LOTUS_ASSETS = (
     'ui/production/unity.html',
     'ui/production/unity.mjs',
     'unity/Editor/ASTBridgeImporter.cs',
+    'unity/Runtime/ASTMapWalkTest.cs',
+    'ui/map3d/quality-unity-scene.mjs',
     'docs/UNITY_BRIDGE.md',
 
     'ui/production/index.html',
@@ -147,7 +149,7 @@ def bundle(recipe_path, output, *, preset=None):
         metadata["sha256"][VIEWER_CONFIG] = hashlib.sha256(data[VIEWER_CONFIG]).hexdigest()
         data["map-report.json"] = encode(metadata)
         if large:
-            data["START-HERE.txt"] += "\nTrình xem 512 × 512 m dùng lưới tác nghiệp 64 × 64, 8 m/ô. Không có collider vật lý 512 m trong gói.\n".encode("utf-8")
+            data["START-HERE.txt"] += "\nTrình xem 512 × 512 m dùng lưới tác nghiệp 64 × 64, 8 m/ô. Gói trình xem không chạy vật lý. Trong Sửa bản đồ, Xuất cảnh 3D cho Unity tạo ZIP riêng có collider cho địa hình khô và cầu, không phải cho nước.\n".encode("utf-8")
         data["START-HERE.txt"] += "\nHồ Sen Đào Nguyên · chọn Cao để xem phản chiếu GLSL, Cân bằng để giảm tải. Phím F ẩn/hiện giao diện. Bấm Sửa bản đồ để chỉnh lưới hoặc tải lại JSON. Không phải game có vật lý. Mở Xưởng sáng tạo để làm VFX, SFX hoặc HUD. Gửi sang Unity chuyển quy hoạch 512 m không collider hoặc blockout có va chạm của map nhỏ, và WAV; không chuyển shader hay art. Cần tự cài trình nhập Editor; Unity native chưa được chạy xác minh.\n".encode("utf-8")
 
     # Bind the complete offline kit, not just its recipe/profile. The report itself

@@ -82,6 +82,8 @@ tests/test_tool_provisioning.py
 tests/test_toolbox.py
 tests/test_toolbox_flow.py
 tests/test_unity_bridge.mjs
+tests/test_unity_receiver_contract.py
+tests/test_unity_scene.mjs
 tests/test_updates.py
 tests/test_workflows.py
 tests/test_world512.py
@@ -99,6 +101,7 @@ ui/map3d/quality-guidance.mjs
 ui/map3d/quality-land.mjs
 ui/map3d/quality-metrics.mjs
 ui/map3d/quality-preset.mjs
+ui/map3d/quality-unity-scene.mjs
 ui/map3d/quality-viewer.mjs
 ui/map3d/quality-water.mjs
 ui/map3d/quality-wetland512.mjs
@@ -124,6 +127,7 @@ ui/production/vfx.html
 ui/production/vfx.mjs
 ui/style.css
 unity/Editor/ASTBridgeImporter.cs
+unity/Runtime/ASTMapWalkTest.cs
 update_exit.py
 vendor/three/LICENSE
 vendor/three/build/three.core.js

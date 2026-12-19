@@ -81,7 +81,7 @@ function crc32(b){let a=0xffffffff;for(const v of b)a=(a>>>8)^crcTable[(a^v)&255
 export function packetZip(files){
  const parts=[],cd=[];let pos=0,cdSize=0;
  for(const f of files){
-  assert(['manifest.json','ambient.wav'].includes(f.name)&&f.bytes instanceof Uint8Array,'Tệp gói không hợp lệ.');
+  assert(['manifest.json','ambient.wav','scene.json'].includes(f.name)&&f.bytes instanceof Uint8Array,'Tệp gói không hợp lệ.');
   const n=utf8(f.name), b=f.bytes, l=new Uint8Array(30+n.length),d=new DataView(l.buffer), c=new Uint8Array(46+n.length),e=new DataView(c.buffer),crc=crc32(b);
   d.setUint32(0,0x04034b50,true);d.setUint16(4,20,true);d.setUint16(12,0x21,true);d.setUint32(14,crc,true);d.setUint32(18,b.length,true);d.setUint32(22,b.length,true);d.setUint16(26,n.length,true);l.set(n,30);
   e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(14,0x21,true);e.setUint32(16,crc,true);e.setUint32(20,b.length,true);e.setUint32(24,b.length,true);e.setUint16(28,n.length,true);e.setUint32(42,pos,true);c.set(n,46);
