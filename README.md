@@ -12,7 +12,7 @@ AST chia công việc theo vai trò, đầu vào, công cụ và tiêu chí ki�
 
 ## Tải AST 1.2 Preview 3
 
-**Windows x64:** [Tải bộ cài .exe](https://github.com/BCM98/AST-Public/releases/download/v1.2.0-preview.3/AST-1.2.0-preview.3-Windows-x64-Branded-Setup.exe) · [SHA-256 và ghi chú phát hành](https://github.com/BCM98/AST-Public/releases/tag/v1.2.0-preview.3) · [Mã nguồn bản này](https://github.com/BCM98/AST-Public/tree/0ec22cc9859be2d7d4ac54f5d7c3d36d1c55c5e0)
+**Windows x64:** [Tải bộ cài .exe](https://github.com/BCM98/AST-Public/releases/download/v1.2.0-preview.3/AST-1.2.0-preview.3-Windows-x64-Branded-Setup.exe)
 
 Bản thử Windows chưa ký số. Không tắt SmartScreen hoặc bỏ qua cảnh báo hệ điều hành. Tự cập nhật chưa bật.
 
@@ -27,16 +27,6 @@ Bản thử Windows chưa ký số. Không tắt SmartScreen hoặc bỏ qua c�
 - **Đóng gói cảnh cho Unity:** xuất lưới địa hình, cầu, vật thể cảnh và dữ liệu va chạm/tuyến đường. Cần kiểm Play Mode trong dự án Unity của bạn.
 - **Cài công cụ một lần đồng ý (Windows x64):** Python, Pillow, psutil và Three.js đã đi kèm. AST hiển thị Node.js và Ripgrep nếu thiếu, tải và kiểm lại sau một lần đồng ý.
 - **Ủng hộ GitHub:** lời mời sao là tùy chọn, có thể ẩn; AST không tự đăng nhập hay tự tặng sao.
-
-### Bản cũ và tải cho macOS
-
-| Nền tảng | Bản Preview 2 vẫn giữ nguyên |
-| --- | --- |
-| Windows x64 | [Bộ cài dự phòng](https://github.com/BCM98/AST-Public/releases/download/v1.2.0-preview.2-main.1/AST-1.2.0-preview.2-Windows-x64-Branded-Setup.exe) |
-| macOS Apple Silicon | [Tải ZIP](https://github.com/BCM98/AST-Public/releases/download/v1.2.0-preview.2-main.1/AST-1.2.0-preview.2-macOS-arm64-Preview.zip) |
-| macOS Intel | [Tải ZIP](https://github.com/BCM98/AST-Public/releases/download/v1.2.0-preview.2-main.1/AST-1.2.0-preview.2-macOS-x86_64-Preview.zip) |
-
-Hai gói macOS trên chưa có các tính năng Preview 3. [Ghi chú Preview 2](https://github.com/BCM98/AST-Public/releases/tag/v1.2.0-preview.2-main.1).
 
 ## AST có gì?
 
@@ -69,7 +59,7 @@ Python 3.12, Pillow, psutil và Three.js tạo phần nền. Ba luồng GLB cầ
 
 ## Tạo bố cục map 3D
 
-Bản nguồn nhánh này có **Map 3D** trong bảng điều khiển Studio để xem và chỉnh ô ngay bằng Three.js. Có thể tạo một bộ chỉnh map dùng ngoại tuyến bằng lệnh `map3d-preview`; tải và mở lại recipe JSON để tiếp tục. [Mở hướng dẫn Map 3D](docs/MAP3D.md). Chỉ xác nhận tuyến đi trên lưới, chưa chứng nhận va chạm hay khả năng chơi trong game. Các link bộ cài hiện tại chưa có tính năng này.
+AST 1.2 Preview 3 có **Map 3D** trong bảng điều khiển Studio để xem và chỉnh ô ngay bằng Three.js. Có thể tạo một bộ chỉnh map dùng ngoại tuyến bằng lệnh `map3d-preview`; tải và mở lại recipe JSON để tiếp tục. [Mở hướng dẫn Map 3D](docs/MAP3D.md). Chỉ xác nhận tuyến đi trên lưới, chưa chứng nhận va chạm hay khả năng chơi trong game.
 
 ## Thử một tác vụ nhỏ
 
