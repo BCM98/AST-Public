@@ -52,6 +52,8 @@ MAP_ASSETS = {
     'ui/map3d/quality-world512.mjs': 'text/javascript',
     'ui/map3d/quality-grid512.mjs': 'text/javascript',
     'ui/map3d/quality-grid512.css': 'text/css',
+    'examples/map3d/lotus50.json': 'application/json',
+    'examples/map3d/dao-nguyen.art.json': 'application/json',
     'examples/map3d/lotus512.json': 'application/json',
     'examples/map3d/lotus512-profile.json': 'application/json',
     'examples/map3d/viewer-config.json': 'application/json',
@@ -245,11 +247,13 @@ def main(open_browser=False):
     def has(paths): return all((ROOT / path).is_file() for path in paths)
     map3d_preview = has(("ui/map3d/index.html","ui/map3d/styles.css","ui/map3d/viewer.mjs","examples/map3d/demo.json","vendor/three/build/three.core.js","vendor/three/build/three.module.js"))
     lotus_preview = map3d_preview and has(n for n in MAP_ASSETS if ("quality" in n or "lotus" in n) and "512" not in n)
+    dao_nguyen_preview = lotus_preview and has(("examples/map3d/lotus50.json","examples/map3d/dao-nguyen.art.json","examples/map3d/lotus512-profile.json"))
     world512_preview = lotus_preview and has(n for n in MAP_ASSETS if "512" in n or "viewer-config" in n)
     production_preview = lotus_preview and has(n for n in MAP_ASSETS if n.startswith(("ui/production/","unity/","docs/")))
     token=secrets.token_urlsafe(32)
     prefix="/"+token+"/"
     locale=within(HOME/"config"/"locale.json")
+    support_hidden=HOME/"config"/"support-invitation-hidden.json"
     locales=read(ROOT/"registry/locales.json")
 
     class Handler(BaseHTTPRequestHandler):
@@ -291,7 +295,8 @@ def main(open_browser=False):
             if key=="api/locale":
                 user=read(locale).get("locale") if locale.is_file() else "vi"
                 self.json({"locale":user if user in SAFE_LANGS else "vi","labels":locales,
-                           "map3d_preview": map3d_preview, "lotus_preview":lotus_preview, "world512_preview":world512_preview, "production_preview":production_preview,
+                           "map3d_preview": map3d_preview, "lotus_preview":lotus_preview, "dao_nguyen_preview":dao_nguyen_preview, "world512_preview":world512_preview, "production_preview":production_preview,
+                           "show_support_invitation": not support_hidden.exists(),
                            **({"launch_proof": True} if launch_proof.enabled else {})})
                 seen_browser.set()
                 return
@@ -332,6 +337,10 @@ def main(open_browser=False):
                     lang=payload["locale"]
                     if lang not in SAFE_LANGS:raise Blocked("LOCALE")
                     save(locale,{"locale":lang});return self.json({"locale":lang})
+                if key=="api/support-dismiss":
+                    require_fields(payload,set())
+                    save(support_hidden,{"hidden":True})
+                    return self.json({"hidden":True})
                 if key=="api/browser-ready" and launch_proof.enabled:
                     fields = {"title_matches", "visible", "interactive"}
                     require_fields(payload, fields)

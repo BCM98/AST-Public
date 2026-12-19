@@ -9,6 +9,7 @@ import {evaluateVisualSettings} from './quality-guidance.mjs';
 import {captureArtPreset,planArtApplication} from './quality-preset.mjs';
 import {installArtControls} from './quality-art-controls.mjs';
 let wetApi=null,sectorTrees=null,sectorLake=null,sectorKey=null,sectorCount=0;
+let isCompact=false, GW=36,GH=32,GX=0,GZ=0;
 let isWorld512=false,worldForm=null,worldGroup=null,worldApi=null,worldMap=null,worldBaseline=null,worldRouteLayer=null,worldFogNear=.0128,artControls,orbitCustom=false,storedCamera=null;
 const outerKeys=new Set(['overview','lookout','pass','wetland','terrace']);
 function worldSurface(x,z){if(worldGroup?.userData.surface)return worldGroup.userData.surface(x,z);if(x>=-46&&x<=81&&z>=-42&&z<=59)return terrainHeight(x,z);return worldApi.sampleWorldHeight(x,z,{seed:profile.seed,terrainHeight})}
@@ -29,7 +30,7 @@ let modifications; let renderer,profile,map,land,trees,bridge,water,grid,routeLa
 const rotations={shore:[[11.8,2.52,26.03],[20.6,-.38,8.15]],bridge:[[18.5,2.25,26.45],[17.7,2.15,7.2]],wide:[[4,9.7,35.5],[16.6,1.4,11]],plan:[[18,62,16.01],[18,0,16]]};
 function option(key,val){all('['+key+']').forEach(b=>b.setAttribute('aria-pressed',String(b.getAttribute(key)===val)));}
 function strictRecipe(o){
- if(!o||Object.keys(o).sort().join('|')!=='cell_size|grid|name|schema'||o.schema!=='ast.map3d/1'||typeof o.name!=='string'||o.name.trim()!==o.name||!o.name.length||[...o.name].length>80||/[\x00-\x1f\x7f-\x9f]/.test(o.name)||!Array.isArray(o.grid)||o.grid.length!==32||!o.grid.every(r=>typeof r==='string'&&/^[.SG#]{36}$/.test(r))||o.cell_size!==1||o.grid.join('').split('S').length!==2||o.grid.join('').split('G').length!==2)throw Error('Cảnh bờ hồ dùng lưới 36 × 32, ô 1 m và đúng một S/G.');
+ if(!o||Object.keys(o).sort().join('|')!=='cell_size|grid|name|schema'||o.schema!=='ast.map3d/1'||typeof o.name!=='string'||o.name.trim()!==o.name||!o.name.length||[...o.name].length>80||/[\x00-\x1f\x7f-\x9f]/.test(o.name)||!Array.isArray(o.grid)||o.grid.length!==GH||!o.grid.every(r=>typeof r==='string'&&r.length===GW&&/^[.SG#]+$/.test(r))||o.cell_size!==1||o.grid.join('').split('S').length!==2||o.grid.join('').split('G').length!==2)throw Error('Cảnh này dùng lưới '+GW+' × '+GH+', ô 1 m và đúng một S/G.');
  return {...o,grid:o.grid.slice()};
 }
 function strictProfile(o){
@@ -37,7 +38,7 @@ function strictProfile(o){
  for(const k of ['waveSpeed','rippleStrength'])if(!Number.isFinite(o[k])||o[k]<0||o[k]>2)throw Error('Thông số gợn cần nằm trong 0–2.');
  return {schema:o.schema,preset:o.preset,seed:o.seed,quality:o.quality,waveSpeed:o.waveSpeed,rippleStrength:o.rippleStrength};
 }
-function route(){const g=map.grid,W=36,H=32,L=g.join(''),a=L.indexOf('S'),b=L.indexOf('G'),seen=new Int32Array(W*H).fill(-1),q=[a];seen[a]=a;
+function route(){const g=map.grid,W=GW,H=GH,L=g.join(''),a=L.indexOf('S'),b=L.indexOf('G'),seen=new Int32Array(W*H).fill(-1),q=[a];seen[a]=a;
  for(let i=0;i<q.length&&seen[b]<0;i++){const u=q[i],x=u%W,z=u/W|0;for(const [dx,dz] of [[0,-1],[1,0],[0,1],[-1,0]]){const X=x+dx,Z=z+dz,v=Z*W+X;if(X<0||X>=W||Z<0||Z>=H||seen[v]>=0||g[Z][X]==='#')continue;seen[v]=u;q.push(v);}}
  if(seen[b]<0)return [];const p=[];for(let i=b;;i=seen[i]){p.push(i);if(i===a)break;}return p.reverse();}
 function matsDispose(g){if(!g)return;const geometries=new Set(),materials=new Set(),textures=new Set();g.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)geometries.add(o.geometry);if(o.material)for(const m of [].concat(o.material))materials.add(m);});
@@ -66,24 +67,24 @@ function rebuild(){
  if(water){water.dispose();water=null} if(trees){trees.removeFromParent();trees.userData.dispose?.()}if(land)matsDispose(land);if(bridge){bridge.removeFromParent();if(bridge.userData.dispose)bridge.userData.dispose();else matsDispose(bridge)}
  dropSector();if(worldGroup){matsDispose(worldGroup);worldGroup=null}
  const quality=profile.quality,seed=profile.seed,cheap=quality==='low';
- land=createLand(T,{seed,quality:quality==='high'?'high':'low'}); S.add(land);
+ land=createLand(T,{seed,groundBounds:isCompact?[-7,-9,43,41]:null,quality:quality==='high'?'high':'low'}); S.add(land);
  if(isWorld512){worldGroup=worldApi.createWorld512(T,{seed,quality,terrainHeight});S.add(worldGroup);worldRoute()}
  bridge=createBridge(T,{seed,quality});S.add(bridge);
- const treesConfig=grove(seed,quality,groveDensity);
+ const treesConfig=grove(seed,quality,groveDensity).filter(p=>!isCompact||(p.x>=-7&&p.x<43&&p.z>=-9&&p.z<41));
  treeCount=treesConfig.length;trees=createFoliage(T,{trees:treesConfig,seed,quality});S.add(trees);
- water=createWater(T,{scene:S,renderer,seed,quality,plants:false,terrainHeight,reflectionStrength:reflectionGain,waveSpeed:profile.waveSpeed,rippleStrength:profile.rippleStrength});S.add(water.group);
+ water=createWater(T,{scene:S,renderer,seed,quality,plants:false,...(isCompact?{xMin:-7,xMax:43}:{}),terrainHeight,reflectionStrength:reflectionGain,waveSpeed:profile.waveSpeed,rippleStrength:profile.rippleStrength});S.add(water.group);
  renderer.setPixelRatio(Math.min(devicePixelRatio,cheap?1:quality==='balanced'?1.25:1.65));renderer.shadowMap.enabled=!cheap;renderer.shadowMap.needsUpdate=true;option('data-qi',quality);view.dataset.quality=quality;view.dataset.revision=T.REVISION;drawRequested();
 }
 function pathLayer(){
  if(modifications)matsDispose(modifications);modifications=new T.Group();S.add(modifications);
  // Render only edits with respect to the bank/pond template. Keep decorative bridge out of route detection.
- const changes=[[],[]];for(let z=0;z<32;z++)for(let x=0;x<36;x++){const shore=(z<8||z>=26||x>=17&&x<=19),open=map.grid[z][x]!=='#';if(open!==shore)changes[open?1:0].push([x+.5,z+.5]);}
+ const changes=[[],[]];for(let z=0;z<GH;z++)for(let x=0;x<GW;x++){const shore=(z+GZ<8||z+GZ>=26||x+GX>=17&&x+GX<=19),open=map.grid[z][x]!=='#';if(open!==shore)changes[open?1:0].push([GX+x+.5,GZ+z+.5]);}
  for(let k=0;k<2;k++){if(!changes[k].length)continue;const t=new T.Matrix4(),g=new T.BoxGeometry(.99,k?.17:.78,.99),m=new T.MeshStandardMaterial({color:k?0x917556:0x6b7168,roughness:.87}),i=new T.InstancedMesh(g,m,changes[k].length);
  changes[k].forEach(([x,z],j)=>i.setMatrixAt(j,t.makeTranslation(x,k?.25:.77,z)));i.receiveShadow=true;i.castShadow=true;modifications.add(i);}
  renderer.shadowMap.needsUpdate=true;
- if(grid)matsDispose(grid);if(routeLayer)matsDispose(routeLayer);const cells=new T.Group();grid=cells;S.add(grid);const N=36*32, geo=new T.BoxGeometry(.975,.028,.975),mat=new T.MeshBasicMaterial({transparent:true,opacity:.8,depthWrite:false}),ins=new T.InstancedMesh(geo,mat,N),tmp=new T.Matrix4(),C=new T.Color();
- for(let z=0;z<32;z++)for(let x=0;x<36;x++){const i=z*36+x,v=map.grid[z][x];let y=.46;tmp.makeTranslation(x+.5,y,z+.5);ins.setMatrixAt(i,tmp);ins.setColorAt(i,C.set(v==='S'?'#d2f487':v==='G'?'#ffdb8d':v==='#'?'#37424b':'#84a78f'));}cells.add(ins);grid.visible=editor;
- const p=route();routeLayer=new T.Group();S.add(routeLayer);const pts=p.map(n=>new T.Vector3(n%36+.5,.55,(n/36|0)+.5));if(pts.length){const line=new T.Line(new T.BufferGeometry().setFromPoints(pts),new T.LineBasicMaterial({color:0xffefa0,depthTest:false}));line.renderOrder=10;routeLayer.add(line)}
+ if(grid)matsDispose(grid);if(routeLayer)matsDispose(routeLayer);const cells=new T.Group();grid=cells;S.add(grid);const N=GW*GH, geo=new T.BoxGeometry(.975,.028,.975),mat=new T.MeshBasicMaterial({transparent:true,opacity:.8,depthWrite:false}),ins=new T.InstancedMesh(geo,mat,N),tmp=new T.Matrix4(),C=new T.Color();
+ for(let z=0;z<GH;z++)for(let x=0;x<GW;x++){const i=z*GW+x,v=map.grid[z][x];let y=.46;tmp.makeTranslation(x+GX+.5,y,z+GZ+.5);ins.setMatrixAt(i,tmp);ins.setColorAt(i,C.set(v==='S'?'#d2f487':v==='G'?'#ffdb8d':v==='#'?'#37424b':'#84a78f'));}cells.add(ins);grid.visible=editor;
+ const p=route();routeLayer=new T.Group();S.add(routeLayer);const pts=p.map(n=>new T.Vector3(GX+n%GW+.5,.55,GZ+(n/GW|0)+.5));if(pts.length){const line=new T.Line(new T.BufferGeometry().setFromPoints(pts),new T.LineBasicMaterial({color:0xffefa0,depthTest:false}));line.renderOrder=10;routeLayer.add(line)}
  routeLayer.visible=routeOn||editor;view.dataset.routeSteps=String(p.length?p.length-1:'blocked');$('#route-summary').textContent=p.length?'Lộ trình lưới: '+(p.length-1)+' bước.':'Lộ trình bị chặn.';drawRequested();}
 function cameraShot(s){if(isWorld512){const prevFar=outerKeys.has(cameraMode)||['plan','focus'].includes(cameraMode),far=outerKeys.has(s)||['plan','focus'].includes(s);if(!prevFar)worldFogNear=S.fog.density;S.fog.density=far?(['overview','plan'].includes(s)?.00085:.0042):worldFogNear;view.dataset.zone=s;option('data-world-cam',s)}orbitCustom=false;storedCamera=null;cameraMode=s;const [pos,tar]=rotations[s];aim.set(...tar);const off=new T.Vector3(...pos).sub(aim);dist=off.length();angle=Math.atan2(off.x,off.z);elev=Math.asin(off.y/dist);option('data-cam',s);drawRequested();}
 let reflectionRevision=0;
@@ -137,14 +138,17 @@ async function main(){
  const skyg=new T.SphereGeometry(180,24,16),skym=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{hi:{value:new T.Color('#8aa2b0')},lo:{value:new T.Color('#c8ceca')}},vertexShader:'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 d; uniform vec3 hi,lo; void main(){vec3 n=normalize(d);float h=smoothstep(-.02,.65,n.y);vec3 c=mix(lo,hi,h);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});const sky=new T.Mesh(skyg,skym);sky.renderOrder=-10;S.add(sky);
  // Keep profile settings and editable movement data separate. Neither input executes code.
  const cfgR=await fetch('../../examples/map3d/viewer-config.json');if(!cfgR.ok)throw Error('Thiếu thông tin preset.');const cfg=await cfgR.json();
- if(cfg.schema!=='ast.map3d.viewer/1'||!['lotus','lotus512'].includes(cfg.world))throw Error('Preset không được hỗ trợ.');
- isWorld512=location.hash==='#lotus512'||(location.hash!=='#lotus'&&cfg.world==='lotus512');
+ if(cfg.schema!=='ast.map3d.viewer/1'||!['lotus','lotus512','lotus50'].includes(cfg.world))throw Error('Preset không được hỗ trợ.');
+ const requested=location.hash.slice(1);
+ const selected=['lotus','lotus50','lotus512','dao-nguyen'].includes(requested)?requested:cfg.world;
+ isCompact=selected==='lotus50'||selected==='dao-nguyen';if(isCompact){cam.fov=45;GW=GH=50;GX=-7;GZ=-9;view.dataset.worldSize='50x50';view.dataset.worldBounds='-7,-9;43,41';view.dataset.cellSize='1';Object.assign(rotations,{shore:[[12.4,2.23,26.8],[18,.7,8]],wide:[[-2,13,37],[18,.6,13]],plan:[[18,66,16.001],[18,0,16]]});}
+ isWorld512=selected==='lotus512';
  if(isWorld512){
   [worldApi,wetApi]=await Promise.all([import('./quality-world512.mjs'),import('./quality-wetland512.mjs')]);Object.assign(rotations,worldApi.WORLD512_VIEWS);rotations.overview=[[431,435,431],[16,2,16]];const [gridMod,wr]=await Promise.all([import('./quality-grid512.mjs'),fetch('../../examples/map3d/lotus512.json')]);if(!wr.ok)throw Error('Thiếu công thức 512 m.');worldMap=await wr.json();worldBaseline=worldMap;cam.far=1800;sky.scale.setScalar(7);document.body.classList.add('world512');$('#world-nav').hidden=false;view.dataset.worldSize='512x512';view.dataset.cellSize='8';view.dataset.worldBounds='-240,-240;272,272';const css=document.createElement('link');css.rel='stylesheet';css.href='./quality-grid512.css';document.head.append(css);
   worldForm=gridMod.mountWorldGrid($('#world-grid'),{recipe:worldMap,onSendUnity:r=>sendUnityMap(r,'plan512'),onExport3D:exportUnity3D,onChange:r=>{worldMap=r;if(worldForm){$('#map-title').textContent=r.name;worldRoute()}},onFocus:({x,z})=>{setEditor(false);const h=worldSurface(x,z);rotations.focus=[[x+12,h+10,z+14],[x,h+1,z]];cameraShot('focus');orbitCustom=true;view.dataset.zone='focus';S.fog.density=.0042;}});
   worldForm.setOpen(false);$('#world-grid').addEventListener('worldgridclose',()=>{editor=false;$('#edit').setAttribute('aria-pressed','false')});for(const b of all('[data-world-cam]'))b.onclick=()=>{setEditor(false);cameraShot(b.dataset.worldCam)};
  }
- const [sceneR,mapR]=await Promise.all([fetch('../../examples/map3d/'+(isWorld512?'lotus512-profile.json':'lotus-style.json')),fetch('../../examples/map3d/lotus.json')]);if(!sceneR.ok||!mapR.ok)throw Error('Thiếu tệp cấu hình mẫu.');profile=strictProfile(await sceneR.json());map=strictRecipe(await mapR.json());
+ const [sceneR,mapR]=await Promise.all([fetch('../../examples/map3d/'+((isWorld512||isCompact)?'lotus512-profile.json':'lotus-style.json')),fetch('../../examples/map3d/'+(isCompact?'lotus50.json':'lotus.json'))]);if(!sceneR.ok||!mapR.ok)throw Error('Thiếu tệp cấu hình mẫu.');profile=strictProfile(await sceneR.json());map=strictRecipe(await mapR.json());
  $('#map-title').textContent=isWorld512?worldMap.name:map.name;$('#speed').value=profile.waveSpeed;$('#ripple').value=profile.rippleStrength;option('data-brush',brush);rebuild();if(isWorld512)worldRoute();else pathLayer();cameraShot('shore');
  advisor=createQualityAdvisor($('#advisor'),{onQuality:q=>{if(q!==profile.quality&&['low','balanced','high'].includes(q)){profile.quality=q;rebuild()}},onView:v=>{if(Object.hasOwn(rotations,v)){if(v!=='plan')setEditor(false);cameraShot(v)}},onOpen:()=>{meter.clear();drawRequested()},onApply:a=>{if(a?.type!=='appearance'||!['waveSpeed','rippleStrength'].includes(a.key)||!Number.isFinite(a.value)||a.value<0||a.value>2)return;profile[a.key]=a.value;$(a.key==='waveSpeed'?'#speed':'#ripple').value=a.value;water.setParameters({[a.key]:a.value});sectorLake?.setParameters?.({[a.key]:a.value});drawRequested()}});
  $('#toggle-advisor').onclick=()=>{artControls?.close();if(advisor.element.hidden&&editor)setEditor(false);advisor.setOpen(advisor.element.hidden)};
@@ -176,18 +180,29 @@ async function main(){
  const adjustArt=(key,v)=>{const bounds={seed:[0,2147483647],density:[.45,1.35],exposure:[.75,1.35],sunIntensity:[1.2,3.5],hemiIntensity:[.7,2.2],fogDensity:[.0004,.028],reflectionStrength:[0,1.5],waveSpeed:[0,2],rippleStrength:[0,2],fov:[35,70]};const b=bounds[key];if(!b||!Number.isFinite(v)||v<b[0]||v>b[1]||key==='seed'&&!Number.isInteger(v))throw Error('Thông số ngoài giới hạn.');
    switch(key){case 'seed':profile.seed=v;rebuild();break;case 'density':groveDensity=v;rebuild();break;case 'sunIntensity':sun.intensity=v;break;case 'hemiIntensity':hemisphere.intensity=v;break;case 'fogDensity':S.fog.density=v;break;case 'exposure':renderer.toneMappingExposure=v;break;case 'fov':cam.fov=v;break;case 'reflectionStrength':reflectionGain=v;water.setParameters({[key]:v});sectorLake?.setParameters?.({[key]:v});break;default:profile[key]=v;$(key==='waveSpeed'?'#speed':'#ripple').value=v;water.setParameters({[key]:v});sectorLake?.setParameters?.({[key]:v})}meter.clear();drawRequested()};
  artControls=installArtControls(document,{capture:name=>captureArtPreset({name,profile,settings:artValues(),camera:snapCamera()}),apply:loadArt,adjust:adjustArt,settings:artValues,notify:say,open:()=>{if(editor)setEditor(false);if(!advisor.element.hidden)advisor.setOpen(false)}});
+ if(isWorld512||isCompact){
+   const response=await fetch('../../examples/map3d/dao-nguyen.art.json');
+   if(!response.ok)throw Error('Thiếu preset mỹ thuật Đào Nguyên được đóng gói sẵn.');
+   const builtin=await response.json();
+   loadArt(builtin,{keepCamera:true});
+   view.dataset.artPreset='dao-nguyen';view.dataset.artSeed=String(profile.seed);
+   const resetArt=$('#builtin-art');resetArt.hidden=false;resetArt.onclick=()=>{
+    loadArt(builtin,{keepCamera:true});artControls?.close();say('Đã áp dụng mỹ thuật Đào Nguyên. Giữ nguyên góc máy và lưới bản đồ.');
+   };
+ }
  const canvas=renderer.domElement;canvas.tabIndex=0;canvas.setAttribute('aria-label','Hồ sen 3D, kéo để xoay, phím F để ẩn hoặc hiện giao diện.');
- const paint=e=>{if(isWorld512||!editor)return;const b=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam);if(!ray.ray.intersectPlane(plane,hit))return;const x=Math.floor(hit.x),z=Math.floor(hit.z);if(x<0||z<0||x>=36||z>=32)return;const g=map.grid.map(l=>l.split(''));const orig=g[z][x];if(orig===brush)return;if(orig==='G'||orig==='S'){say('Hãy dời điểm đánh dấu trước.');return;}if(brush==='S'||brush==='G')for(const a of g){const k=a.indexOf(brush);if(k>=0)a[k]='.';}g[z][x]=brush;map.grid=g.map(a=>a.join(''));pathLayer();say('Đã sửa ô '+x+', '+z+'.');};
+ const paint=e=>{if(isWorld512||!editor)return;const b=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam);if(!ray.ray.intersectPlane(plane,hit))return;const x=Math.floor(hit.x-GX),z=Math.floor(hit.z-GZ);if(x<0||z<0||x>=GW||z>=GH)return;const g=map.grid.map(l=>l.split(''));const orig=g[z][x];if(orig===brush)return;if(orig==='G'||orig==='S'){say('Hãy dời điểm đánh dấu trước.');return;}if(brush==='S'||brush==='G')for(const a of g){const k=a.indexOf(brush);if(k>=0)a[k]='.';}g[z][x]=brush;map.grid=g.map(a=>a.join(''));pathLayer();say('Đã sửa ô '+x+', '+z+'.');};
  canvas.addEventListener('pointerdown',e=>{if(e.button!==0)return;canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,mx:e.clientX,my:e.clientY,moved:false};});canvas.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>4)drag.moved=true;if(drag.moved){orbitCustom=true;storedCamera=null;meter.clear();angle-=(e.clientX-drag.mx)*.0055;elev=clamp(elev+(e.clientY-drag.my)*.004,-.08,1.565);drawRequested();}drag.mx=e.clientX;drag.my=e.clientY;});canvas.addEventListener('pointerup',e=>{if(drag?.id===e.pointerId){if(!drag.moved)paint(e);drag=null}});canvas.addEventListener('pointercancel',()=>drag=null);canvas.addEventListener('wheel',e=>{e.preventDefault();orbitCustom=true;storedCamera=null;dist=clamp(dist*Math.exp(clamp(e.deltaY,-300,300)*.0014),1.6,isWorld512?1200:94);drawRequested()},{passive:false});
  for(const b of all('[data-cam]'))b.onclick=()=>{if(b.dataset.cam!=='plan')setEditor(false);cameraShot(b.dataset.cam);};
  for(const b of all('[data-qi]'))b.onclick=()=>{if(profile.quality===b.dataset.qi)return;profile.quality=b.dataset.qi;rebuild();};
  for(const b of all('[data-brush]'))b.onclick=()=>{brush=b.dataset.brush;option('data-brush',brush)};
  $('#pause').onclick=togglePause;$('#clean').onclick=clean;$('#reveal').onclick=clean;$('#edit').onclick=()=>setEditor(!editor);$('#return').onclick=()=>{setEditor(false);cameraShot('shore');};$('#route').onclick=()=>{routeOn=!routeOn;$('#route').setAttribute('aria-pressed',String(routeOn));if(isWorld512){if(worldRouteLayer)worldRouteLayer.visible=routeOn}else if(routeLayer)routeLayer.visible=editor||routeOn;drawRequested()};
- $('#unity-send').onclick=()=>{try{sendUnityMap(map,'lotus');}catch(e){say(e.message);}};
+ if(isCompact){$('#unity-send').hidden=true;$('#unity-send').disabled=true;}$('#unity-send').onclick=()=>{if(isCompact)return;try{sendUnityMap(map,'lotus');}catch(e){say(e.message);}};
  $('#save-recipe').onclick=()=>download(map,'ast-lotus.map3d.json');$('#save-style').onclick=()=>download(profile,'ast-lotus.scene.json');
  for(const id of ['#recipe','#style-file'])$(id).addEventListener('change',async e=>{try{const o=await readJson(e.target.files[0]);if(id==='#recipe'){map=strictRecipe(o);$('#map-title').textContent=map.name;pathLayer();say('Đã mở lại bản đồ.')}else{profile=strictProfile(o);$('#ripple').value=profile.rippleStrength;$('#speed').value=profile.waveSpeed;rebuild();say('Đã áp dụng cấu hình cảnh.')}}catch(err){say(err.message)}e.target.value='';});
  for(const [id,k] of [['#speed','waveSpeed'],['#ripple','rippleStrength']])$(id).oninput=e=>{profile[k]=Number(e.target.value);water.setParameters({[k]:profile[k]});sectorLake?.setParameters?.({[k]:profile[k]});drawRequested();};
  window.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='f'&&!['INPUT','SELECT'].includes(e.target.tagName))clean();if(e.key==='Escape'){document.body.classList.remove('clean');setEditor(false);artControls?.close();}});document.addEventListener('visibilitychange',drawRequested);new ResizeObserver(drawRequested).observe(view);
+ if(isCompact){const terrainMesh=land.getObjectByName('Meadow, alluvial banks and submerged bed');terrainMesh.geometry.computeBoundingBox();const box=terrainMesh.geometry.boundingBox;view.dataset.terrainBounds=[box.min.x,box.min.z,box.max.x,box.max.z].join(',');view.dataset.treeCount=String(treeCount);view.dataset.routeSteps=String(route().length-1);const p=new URLSearchParams(location.search);if(Object.hasOwn(rotations,p.get('shot')))cameraShot(p.get('shot'));}
  if(new URLSearchParams(location.search).get('clean')==='1')document.body.classList.add('clean');drawRequested();
 }
 main().catch(e=>{view.dataset.state='error';say('Không thể dựng cảnh WebGL2: '+e.message);console.error(e)});

@@ -18,6 +18,10 @@ Cấu hình đóng gói: [Windows](https://github.com/BCM98/AST-Public/blob/2489
 - `WF-GAMEPLAY` dùng Ripgrep để tra định danh trong tệp C# đã chọn.
 - Các mục tham khảo như Blender hoặc Unity không phải công cụ AST tải. Các mục này không ngăn những luồng đã đủ phụ thuộc chạy.
 
+## Map cổ trang Đào Nguyên
+
+Cảnh, shader, Three.js và preset mặc định được đóng cùng AST. Map 3D dùng trình duyệt có WebGL2; không cần cài Node, Ripgrep, Blender hay Unity để mở hai cảnh mẫu. Hai công cụ rời Node và Ripgrep phục vụ các luồng kiểm GLB và tìm định danh C# như bảng trên. Nếu hệ điều hành thiếu trình duyệt hoặc driver đồ họa, AST không chỉnh driver hay tắt bảo vệ hệ thống.
+
 ## Chạy từ mã nguồn
 
 Bản mã nguồn trên cả ba hệ điều hành không chứa Python, Pillow hay psutil. Xem `requirements.txt` trong bản nguồn đã xác minh. Dùng Python 3.12 và một môi trường riêng do bạn quản lý; chỉ chạy bước pip nếu bạn đồng ý tải gói từ nguồn tin cậy. Không dùng pip để sửa môi trường bên trong bộ cài AST.
@@ -37,6 +41,8 @@ py -3.12 -m venv ..\ast-venv
 ```
 
 ## Duyệt một nhóm công cụ trên Windows x64
+
+Trong Studio 1.2, mục **Công cụ và phụ thuộc** hiển thị ngay danh sách gói còn thiếu, phiên bản, URL, dung lượng và SHA-256. Nhấn **Đồng ý tải, cài và kiểm tra tất cả gói trên** để cài đúng danh sách đó bằng một lần bấm. Nếu gói hoặc thông tin đã đổi khi bấm, AST không tải; hãy xem lại danh sách mới. Không đổi PATH, không mở trình cài toàn máy, không duyệt thay cho một danh sách tương lai. Gói có sẵn không phải tải lần nữa. Nếu cần, vẫn có thể chọn riêng từng công cụ.
 
 Setup và lúc mở Studio không tự tải Node.js hoặc Ripgrep. Khi cần, dùng mục **Cài đặt** để mở danh sách những công cụ đang thiếu mà AST hỗ trợ tải. Có thể xem cả nhóm cần thiết hoặc chọn riêng. Hộp duyệt ghi rõ từng gói, phiên bản, dung lượng, SHA-256, URL và phạm vi cài cho người dùng hiện tại. **Một lần xác nhận chỉ áp dụng cho đúng danh sách đang hiển thị.** Nếu hủy, đóng hoặc để đề nghị hết hạn trước khi xác nhận, không có lượt tải nào được phép. Gói đã duyệt vẫn được kiểm dung lượng, mã băm và khả năng chạy. Sau lượt đầu, AST tự kiểm lại và có thể thử lại một lần với đúng gói đã duyệt còn thiếu nếu gặp lỗi truyền tải tạm thời; không cần duyệt lại từng mục. Không thử lại khi sai mã băm, sai kích thước, sai kiến trúc hoặc không còn đủ điều kiện. Xem kết quả từng mục sau khi xong. Không đưa URL, gói ngoài danh sách, hay công cụ cài tay vào bước duyệt này.
 

@@ -223,11 +223,19 @@
     "updates.closing": "AST đang đóng. Anh/chị có thể đóng thẻ này.",
     "updates.PENDING_EXIT": "Đã tải và kiểm tra tệp. Lưu công việc và chọn Đóng AST. Bộ cài chỉ chạy nếu chữ ký số Windows hợp lệ và mọi phiên đã đóng.",
     "updates.ATTEMPTED": "Đã xử lý gói này một lần. AST không tự thử lại. Kiểm tra phiên bản đang dùng và nhật ký release-attempt.json trước khi tiếp tục.",
+    "dashboard.daoNguyenOpen": "Map 3D cổ trang bán hiện thực · Đào Nguyên 50 m",
     "dashboard.lotusOpen": "Hồ Sen Đào Nguyên · GLSL",
     "production.title": "Xưởng sáng tạo",
     "production.scope": "Tạo Map, VFX, SFX hoặc HUD trong trình duyệt. Đây là công cụ tạo tài sản, tách biệt với các quy trình kiểm.",
     "production.open": "Mở xưởng sáng tạo",
-    "dashboard.world512Open": "Dựng Map · Đào Nguyên 512 × 512 m"
+    "dashboard.world512Open": "Dựng Map · Đào Nguyên 512 × 512 m",
+    "support.title": "Ủng hộ AST",
+    "support.invitation": "Nếu AST giúp ích cho dự án của bạn, bạn có thể tặng một sao trên GitHub. Việc này hoàn toàn tự nguyện và không ảnh hưởng tới tính năng.",
+    "support.open": "Mở AST trên GitHub",
+    "support.dismiss": "Ẩn lời mời này",
+    "toolbox.approveAll": "Đồng ý tải, cài và kiểm tra tất cả gói trên",
+    "toolbox.includedDependencies": "Bản cài chính thức đã kèm Python 3.12, Pillow, psutil, SQLite và Three.js. Nếu các tệp đi kèm bị hỏng, hãy cài lại AST. Không tự cài Unity, Blender hoặc trình điều khiển.",
+    "toolbox.approvalScope": "Tổng: {bytes} byte · Windows x64 · chỉ cài trong thư mục AST của người dùng. Lỗi mạng tạm thời được thử lại tối đa một lần; sai mã băm sẽ dừng."
   },
   "en": {
     "dashboard.kicker": "AST Studio · Local workspace",
@@ -453,11 +461,19 @@
     "updates.closing": "AST is closing. You can close this tab.",
     "updates.PENDING_EXIT": "Verified download. Save your work and choose Quit AST. Installation requires a valid Windows signature and all sessions closed.",
     "updates.ATTEMPTED": "This package was already processed. No automatic retry. Review the installed version and release-attempt.json before continuing.",
+    "dashboard.daoNguyenOpen": "Semi-realistic period-fantasy map · Dao Nguyen 50 m",
     "dashboard.lotusOpen": "Lotus Orchard · GLSL",
     "production.title": "Production Studio",
     "production.scope": "Create map, VFX, SFX or HUD assets in the browser. These editors are separate from validation workflows.",
     "production.open": "Open Production Studio",
-    "dashboard.world512Open": "Build Map · 512 × 512 m Lotus Valley"
+    "dashboard.world512Open": "Build Map · 512 × 512 m Lotus Valley",
+    "support.title": "Support AST",
+    "support.invitation": "If AST helps with your project, consider giving it a star on GitHub. This is optional and does not unlock or change any features.",
+    "support.open": "Open AST on GitHub",
+    "support.dismiss": "Hide this invitation",
+    "toolbox.approveAll": "Agree: download, install and verify all packages above",
+    "toolbox.includedDependencies": "The installer includes Python 3.12, Pillow, psutil, SQLite and Three.js. Reinstall AST if its bundled files are damaged. Unity, Blender and system drivers are not installed.",
+    "toolbox.approvalScope": "Total: {bytes} bytes · Windows x64 · installed only in your per-user AST folder. A transient network failure is retried at most once; a hash mismatch stops the download."
   },
   "zh-Hans": {
     "dashboard.kicker": "AST Studio · 本地工作区",
@@ -683,10 +699,18 @@
     "updates.closing": "AST 正在退出，可以关闭此标签页。",
     "updates.PENDING_EXIT": "下载已验证。请保存工作并选择退出 AST。只有 Windows 签名有效且所有会话已关闭时才会安装。",
     "updates.ATTEMPTED": "已处理此更新包，不会自动重试。请检查当前版本和 release-attempt.json 记录。",
+    "dashboard.daoNguyenOpen": "古风半写实 3D 地图 · 桃源 50 米",
     "dashboard.lotusOpen": "桃源荷塘 · GLSL",
     "production.title": "创作工作室",
     "production.scope": "在浏览器中创建地图、视觉效果、音效或游戏界面。这些编辑器不属于验证工作流。",
     "production.open": "打开创作工作室",
-    "dashboard.world512Open": "构建地图 · 512 × 512 米桃源山谷"
+    "dashboard.world512Open": "构建地图 · 512 × 512 米桃源山谷",
+    "support.title": "支持 AST",
+    "support.invitation": "如果 AST 对你的项目有所帮助，欢迎在 GitHub 上给项目点一颗星。完全自愿，不影响任何功能。",
+    "support.open": "在 GitHub 上打开 AST",
+    "support.dismiss": "隐藏此邀请",
+    "toolbox.approveAll": "同意下载、安装并验证以上全部软件包",
+    "toolbox.includedDependencies": "安装包内置 Python 3.12、Pillow、psutil、SQLite 和 Three.js。若内置文件损坏，请重新安装 AST。不会自动安装 Unity、Blender 或系统驱动。",
+    "toolbox.approvalScope": "总计：{bytes} 字节 · Windows x64 · 仅安装到当前用户的 AST 文件夹。临时网络故障最多重试一次；哈希不符立即停止。"
   }
 }

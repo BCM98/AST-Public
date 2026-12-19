@@ -7,7 +7,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:1rem}h1
 .tool-table td,.tool-table th{padding:.55rem .65rem;border-bottom:1px solid #3e4d5d;vertical-align:top}
 .tool-table th{position:sticky;top:0;background:#1a2835}
 .tool-table a{overflow-wrap:anywhere}
-#toolbox-offer-items{overflow-wrap:anywhere}
+#required-package-details,#toolbox-offer-items{overflow-wrap:anywhere}
 #toolbox-dialog{max-width:min(90vw,680px)}
 
 #query-wrap[hidden]{display:none}

@@ -1,0 +1,37 @@
+{
+  "schema": "ast.map3d.art/1",
+  "name": "Đào Nguyên · bờ hồ",
+  "style": "lotus-art/2",
+  "assets": {
+    "generator": "ast.lotus.proc/2",
+    "materialMode": "cedar-spring"
+  },
+  "seed": 7401,
+  "quality": "high",
+  "density": 1,
+  "lighting": {
+    "exposure": 1,
+    "sunIntensity": 2.34,
+    "hemiIntensity": 1.22,
+    "fogDensity": 0.0128
+  },
+  "water": {
+    "waveSpeed": 0.65,
+    "rippleStrength": 0.68,
+    "reflectionStrength": 0.94
+  },
+  "camera": {
+    "view": "shore",
+    "position": [
+      11.8,
+      2.52,
+      26.03
+    ],
+    "target": [
+      20.6,
+      -0.38,
+      8.15
+    ],
+    "fov": 50
+  }
+}

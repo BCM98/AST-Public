@@ -56,6 +56,19 @@ class ToolboxTest(unittest.TestCase):
         self.assertFalse(result["external_agent_authorized"])
         with self.assertRaises(Blocked): self.test.decide(a["nonce"],True)
 
+    def test_required_pin_preview_is_exact_and_does_not_offer(self):
+        with patch.object(self.m, "offer", side_effect=AssertionError("preview is not approval")):
+            rows = self.test.summary()["required_downloads"]
+            self.assertEqual(self.m.calls, [])
+            self.assertIsNone(self.test.plan)
+            self.assertEqual([x["tool"] for x in rows], ["node", "rg"])
+            self.assertTrue(all("nonce" not in x and x["scope"] == "per-user" for x in rows))
+            self.assertEqual(sum(x["bytes"] for x in rows), sum(PINS[t]["bytes"] for t in ("node","rg")))
+            self.m.missing.remove("rg")
+            self.assertEqual([r["tool"] for r in self.test.summary()["required_downloads"]],["node"])
+            with patch.object(self.m,"_windows_x64",return_value=False):
+                self.assertEqual(self.test.summary()["required_downloads"], [])
+
     def test_expired_declined_or_replaced_never_downloads(self):
         x=self.test.offer(["node"])
         y=self.test.offer(["rg"])

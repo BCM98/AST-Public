@@ -3,6 +3,27 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 class LotusProduction(unittest.TestCase):
+    def test_preinstalled_dao_nguyen_and_legacy_export(self):
+        with tempfile.TemporaryDirectory() as td:
+            for name, args in (("default", []), ("alias", ["--preset","dao-nguyen"]), ("compact", ["--preset","lotus50"])):
+                folder = Path(td)/name
+                cp=subprocess.run([sys.executable, "-I","-B",str(ROOT/"launcher.py"),"map3d-preview",*args,"--output",str(folder)],capture_output=True,timeout=30)
+                self.assertEqual(cp.returncode,0,cp.stderr+cp.stdout)
+                report=json.loads((folder/"map-report.json").read_bytes())
+                self.assertEqual(report["world_bounds_m"],{"min":[-7,-9],"max":[43,41]})
+                self.assertEqual((report["rows"],report["columns"],report["cell_size"]), (50,50,1))
+                self.assertEqual(len(report["route"])-1,30)
+                self.assertEqual(report["colliders"],[])
+                asset=report["art_preset"]["file"]
+                self.assertEqual((ROOT/asset).read_bytes(),(folder/asset).read_bytes())
+                self.assertEqual(json.loads((folder/asset).read_bytes())["seed"],7401)
+                # The original 36×32 garden is not overwritten by the active recipe.
+                self.assertEqual(len(json.loads((folder/"examples/map3d/lotus.json").read_bytes())["grid"]),32)
+                self.assertEqual(len(json.loads((folder/"examples/map3d/lotus50.json").read_bytes())["grid"]),50)
+                verified=subprocess.run([sys.executable,str(folder/"serve-preview.py"),"--verify"],capture_output=True)
+                self.assertEqual(verified.returncode,0,verified.stdout)
+            self.assertEqual((Path(td)/"default"/"map-report.json").read_bytes(),(Path(td)/"alias"/"map-report.json").read_bytes())
+
     def test_bundle_reproducible_and_complete(self):
         with tempfile.TemporaryDirectory() as d:
             outs=[]

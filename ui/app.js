@@ -129,6 +129,48 @@ function requiredTools(){
  return (catalog?.rows||[]).filter(row=>
   (row.id==='node'||row.id==='rg')&&activeTools.has(row.id)&&autoRow(row));
 }
+const planFields=['tool','version','url','sha256','bytes','scope','architecture','checksum_source'];
+function setupPlan(){
+ const needed=requiredTools().map(r=>r.id).sort();
+ const rows=catalog?.required_downloads;
+ if(!catalogFresh||catalog?.auto_install_supported!==true||!needed.length||
+    !Array.isArray(rows)||rows.length!==needed.length)return [];
+ return rows.every((r,i)=>r&&r.tool===needed[i]&&typeof r.version==='string'&&r.version.length>0&&
+   typeof r.url==='string'&&r.url.startsWith('https://')&&Number.isSafeInteger(r.bytes)&&r.bytes>0&&
+   /^[a-f0-9]{64}$/.test(r.sha256)&&r.scope==='per-user'&&r.architecture==='windows-x64'&&
+   typeof r.checksum_source==='string'&&r.checksum_source.startsWith('https://'))?rows:[];
+}
+function paintQuickSetup(){
+ const plan=setupPlan();
+ $('required-package-details').replaceChildren(...plan.map(x=>{
+  const li=document.createElement('li');
+  const name=catalog.rows.find(r=>r.id===x.tool)?.name||x.tool;
+  li.textContent=name+' · '+t('toolbox.offerDetails',{version:x.version,bytes:String(x.bytes),sha:x.sha256})+' · '+x.url;
+  return li;
+ }));
+ $('required-package-total').textContent=plan.length?t('toolbox.approvalScope',{bytes:String(plan.reduce((n,x)=>n+x.bytes,0))}):'';
+ $('approve-all-required').disabled=!plan.length||pending||batchBusy||!!batch||loadingCatalog;
+}
+$('approve-all-required').onclick=async()=>{
+ if(pending||batchBusy||batch||loadingCatalog)return;
+ const displayed=setupPlan(); if(!displayed.length)return;
+ batchBusy=true;batchResult=null;paintCatalog();
+ let nonce=null;
+ try{
+  // Keep the user's click tied to the exact visible meaning. No network
+  // download occurs at the offer stage; never confirm a changed plan.
+  const offer=await post('api/toolbox-offer',{tools:displayed.map(x=>x.tool)});
+  if(offer.state!=='CONSENT_REQUIRED'||typeof offer.nonce!=='string'||!offer.nonce)throw Error();
+  nonce=offer.nonce;
+  if(!Array.isArray(offer.items)||offer.items.length!==displayed.length||
+     !displayed.every((a,i)=>offer.items[i]&&planFields.every(k=>a[k]===offer.items[i][k]))) {
+   const stale=nonce;nonce=null;await post('api/toolbox-decline',{nonce:stale});throw Error();
+  }
+  const approved=nonce;nonce=null;
+  batchResult=await post('api/toolbox-confirm',{nonce:approved,consent:true});
+ }catch{batchResult={state:'FAILED'};}
+ selections.clear();batchBusy=false;await refreshCatalog();
+};
 function cell(row,content){
  const c=document.createElement('td');typeof content==='string' ? c.textContent=content : c.append(content);
  row.append(c);
@@ -167,6 +209,7 @@ function paintCatalog(){
  $('toolbox-readiness').textContent=ready.length?t('toolbox.ready',{workflows:ready.join(', ')}):t('toolbox.notReady');
  $('catalog-count').textContent=t('toolbox.count',{seen:String(rows.length),total:String(sourceRows().length)});
  const needed=requiredTools();
+ paintQuickSetup();
  $('review-required-tools').disabled=batchBusy||!!batch||pending||loadingCatalog||!needed.length;
  $('toolbox-required-note').textContent=!catalog?'':catalog.auto_install_supported!==true?
   t('toolbox.requiredUnsupported'):needed.length?
@@ -266,6 +309,17 @@ async function refreshUpdates(path, data){
 }
 $('updates-auto').onchange=()=>refreshUpdates('policy',{enabled:$('updates-auto').checked});
 $('updates-install').onchange=()=>refreshUpdates('install',{enabled:$('updates-install').checked});
+// Plain navigation only on an explicit click. No badge, SDK, star API or token.
+function dismissSupportInvite(){
+  $('support-invite').hidden=true;
+  // Remember one preference in AST_HOME, independent of the random Studio port.
+  post('api/support-dismiss',{}).catch(()=>{}); // Still hide for this visit if storage is unavailable.
+}
+$('support-dismiss').onclick=dismissSupportInvite;
+$('support-open').onclick=()=>{
+  window.open('https://github.com/BCM98/AST-Public','_blank','noopener,noreferrer');
+  dismissSupportInvite();
+};
 $('quit').onclick=async()=>{
  if(updateBusy||pending||batchBusy)return;
  try{
@@ -281,7 +335,8 @@ $('updates-download').onclick=()=>{
  const {version,sha256}=updates.release;
  refreshUpdates('download',{version,sha256,consent:true});
 };
-(async()=>{const setup=await get('api/locale');lang=setup.locale;maps=setup.labels;map3dPreview=setup.map3d_preview===true;if($('world512-open'))$('world512-open').hidden=setup.world512_preview!==true; if($('lotus-open'))$('lotus-open').hidden=setup.lotus_preview!==true; if($('production-hub'))$('production-hub').hidden=setup.production_preview!==true;
+(async()=>{const setup=await get('api/locale');lang=setup.locale;maps=setup.labels;map3dPreview=setup.map3d_preview===true;if($('dao-nguyen-open'))$('dao-nguyen-open').hidden=setup.dao_nguyen_preview!==true; if($('world512-open'))$('world512-open').hidden=setup.world512_preview!==true; if($('lotus-open'))$('lotus-open').hidden=setup.lotus_preview!==true; if($('production-hub'))$('production-hub').hidden=setup.production_preview!==true;
+ $('support-invite').hidden=setup.show_support_invitation!==true;
  refreshUpdates();try{node=await get('api/tools');}catch{}paint();await refreshCatalog();
  if(setup.launch_proof===true){
   function reportReady(){

@@ -17,6 +17,7 @@
     </div>
     <h3 data-t="dashboard.mapTitle"></h3>
     <p class="dashboard-scope" data-t="dashboard.mapScope"></p>
+    <a id="dao-nguyen-open" hidden class="dashboard-action" href="ui/map3d/quality.html#dao-nguyen" data-t="dashboard.daoNguyenOpen"></a>
     <a id="world512-open" hidden class="dashboard-action" href="ui/map3d/quality.html#lotus512" data-t="dashboard.world512Open"></a>
     <a id="lotus-open" hidden class="dashboard-action" href="ui/map3d/quality.html#lotus" data-t="dashboard.lotusOpen"></a>
     <a id="map3d-open" class="dashboard-action" href="ui/map3d/index.html" data-t="dashboard.mapOpen"></a>
@@ -50,6 +51,12 @@
 </section>
 <section aria-labelledby="tools" id="tool-center"><h2 id="tools" data-t="nav.tools"></h2>
 <p data-t="toolbox.what"></p><p id="toolbox-readiness" aria-live="polite"></p>
+<div id="one-click-setup">
+<p data-t="toolbox.includedDependencies"></p>
+<ul id="required-package-details" aria-live="polite"></ul>
+<p id="required-package-total" aria-live="polite"></p>
+<button type="button" id="approve-all-required" aria-describedby="required-package-details required-package-total" disabled data-t="toolbox.approveAll"></button>
+</div>
 <p class="buttons"><button id="review-required-tools" type="button" aria-describedby="toolbox-required-note" disabled data-t="toolbox.reviewRequired"></button></p>
 <p id="toolbox-required-note" role="status"></p>
 <label><span data-t="toolbox.workflow"></span> <select id="tool-scope"></select></label>
@@ -68,6 +75,12 @@
 <button id="toolbox-confirm" type="button" data-t="dep.approve"></button></dialog>
 <details><summary data-t="toolbox.singleNode"></summary><p id="tool-status" aria-live="polite"></p><button id="offer" hidden data-t="dep.reviewOffer"></button></details>
 <dialog id="consent"><h3 data-t="dep.consentTitle"></h3><p id="offerinfo"></p><p id="offerurl"></p><button id="decline" data-t="dep.notNow" autofocus></button><button id="approve" data-t="dep.approve"></button></dialog>
+</section>
+<section id="support-invite" hidden aria-labelledby="support-heading">
+<h2 id="support-heading" data-t="support.title"></h2>
+<p data-t="support.invitation"></p>
+<p class="buttons"><button id="support-open" type="button" data-t="support.open"></button>
+<button id="support-dismiss" type="button" data-t="support.dismiss"></button></p>
 </section>
 <footer><a href="guide" data-t="nav.help"></a><button id="quit" data-t="updates.quit"></button><p id="quit-status" role="status"></p></footer>
 <script src="app.js" defer></script></main></body></html>

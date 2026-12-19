@@ -41,6 +41,8 @@ examples/map3d/lotus-style.json
 examples/map3d/lotus.json
 examples/map3d/lotus512-profile.json
 examples/map3d/lotus512.json
+examples/map3d/lotus50.json
+examples/map3d/dao-nguyen.art.json
 examples/map3d/viewer-config.json
 launcher.py
 registry/locales.json
@@ -78,6 +80,7 @@ tests/test_quality_metrics.mjs
 tests/test_quality_preset.mjs
 tests/test_studio.py
 tests/test_studio_ui.cjs
+tests/test_support_invitation.py
 tests/test_tool_provisioning.py
 tests/test_toolbox.py
 tests/test_toolbox_flow.py

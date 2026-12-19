@@ -59,6 +59,8 @@ LOTUS_ASSETS = (
     'examples/map3d/lotus.json',
     'examples/map3d/lotus-style.json',
     'examples/map3d/lotus512.json',
+    'examples/map3d/lotus50.json',
+    'examples/map3d/dao-nguyen.art.json',
     'examples/map3d/lotus512-profile.json',
 )
 LOTUS_RECIPE = "examples/map3d/lotus.json"
@@ -91,7 +93,7 @@ def encode(value):
 
 def bundle(recipe_path, output, *, preset=None):
     recipe = load_recipe(recipe_path)
-    if preset not in (None, "lotus", "lotus512"):
+    if preset not in (None, "lotus", "lotus512", "lotus50"):
         raise ValueError("Unknown map preset")
     large = preset == "lotus512"
     dimensions = (len(recipe["grid"][0]), len(recipe["grid"]), recipe["cell_size"])
@@ -99,11 +101,14 @@ def bundle(recipe_path, output, *, preset=None):
         raise ValueError("Lotus landscape requires 36 by 32 cells of one metre")
     if large and dimensions != (64, 64, 8):
         raise ValueError("Lotus 512 requires a 64 by 64 grid of eight-metre cells")
+    compact = preset == "lotus50"
+    if compact and dimensions != (50, 50, 1):
+        raise ValueError("Lotus 50 requires 50 by 50 cells of one metre")
     route = find_route(recipe)
     metadata = map_metadata(recipe, route)
-    if large:
-        xmin, zmin = WORLD_ORIGIN
-        width, depth = WORLD_SIZE
+    if large or compact:
+        xmin, zmin = WORLD_ORIGIN if large else (-7,-9)
+        width, depth = WORLD_SIZE if large else (50,50)
         metadata.update(
             origin=[xmin, 0, zmin],
             world_size_m=[width, depth],
@@ -133,8 +138,8 @@ def bundle(recipe_path, output, *, preset=None):
     })
 
     if preset:
-        active = LOTUS512_RECIPE if large else LOTUS_RECIPE
-        style = LOTUS512_STYLE if large else LOTUS_STYLE
+        active = LOTUS512_RECIPE if large else ("examples/map3d/lotus50.json" if compact else LOTUS_RECIPE)
+        style = LOTUS512_STYLE if large or compact else LOTUS_STYLE
         data[active] = canonical
         if large:
             data[style] = (ROOT / style).read_bytes()
@@ -145,6 +150,11 @@ def bundle(recipe_path, output, *, preset=None):
         })
         metadata["sha256"][active] = hashlib.sha256(canonical).hexdigest()
         metadata["style_schema"] = "ast.scene/1"
+        if compact or large:
+            style_file = "examples/map3d/dao-nguyen.art.json"
+            metadata["art_preset"] = {"file": style_file, "schema": "ast.map3d.art/1",
+                                      "scope": "appearance_only", "included": True}
+            metadata["sha256"][style_file] = hashlib.sha256(data[style_file]).hexdigest()
         metadata["sha256"][style] = hashlib.sha256(data[style]).hexdigest()
         metadata["sha256"][VIEWER_CONFIG] = hashlib.sha256(data[VIEWER_CONFIG]).hexdigest()
         data["map-report.json"] = encode(metadata)
@@ -198,7 +208,7 @@ def bundle(recipe_path, output, *, preset=None):
     result = {"state": "DONE", "output": str(output),
               "route_check": metadata["route_check"], "runtime_check": "NOT_RUN",
               "open": "python serve-preview.py"}
-    if large:
+    if large or compact:
         result.update(world_size_m=metadata["world_size_m"],
                       world_bounds_m=metadata["world_bounds_m"])
     return result
@@ -210,12 +220,16 @@ def main(argv):
     parser.add_argument("recipe", type=Path, nargs="?")
     parser.add_argument("--demo", action="store_true", help="use the bundled mountain temple")
     parser.add_argument("--output", type=Path, required=True, help="a new output folder")
-    parser.add_argument("--preset", choices=("lotus", "lotus512"), help="build the GLSL garden or 512-m landscape")
+    parser.add_argument("--preset", choices=("dao-nguyen", "lotus50", "lotus512", "lotus"), help="build the preinstalled period-fantasy garden (dao-nguyen / lotus50: 50m, lotus512: 512m, lotus: legacy garden)")
     args = parser.parse_args(argv)
-    if (args.recipe is None and not (args.demo or args.preset)) or (args.recipe is not None and args.demo):
-        parser.error("provide a recipe path or --demo, not both")
+    if not args.recipe and not args.demo and not args.preset:
+        args.preset = "dao-nguyen"
+    if args.preset == "dao-nguyen":
+        args.preset = "lotus50"
+    if args.demo and (args.recipe is not None or args.preset is not None):
+        parser.error("--demo cannot be combined with a custom recipe or preset")
     try:
-        default = {"lotus": LOTUS_RECIPE, "lotus512": LOTUS512_RECIPE}.get(args.preset, RECIPE)
+        default = {"lotus": LOTUS_RECIPE, "lotus512": LOTUS512_RECIPE, "lotus50":"examples/map3d/lotus50.json"}.get(args.preset, RECIPE)
         result = bundle(args.recipe or ROOT / default, args.output, preset=args.preset)
     except (OSError, ValueError) as exc:
         print(encode({"state": "BLOCKED", "error": str(exc)[:240]}).decode("utf-8"), end="")

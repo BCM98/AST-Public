@@ -1,0 +1,93 @@
+name: AST 1.2 Preview 3 exact packages
+'on':
+  push:
+    branches: ['release/ast-1.2.0-preview.3','publish/ast-1.2.0-preview.3']
+  create: {}
+concurrency:
+  group: ast-p3-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.repository == 'BCM98/AST-Public' && github.event.repository.id == 1498232762 && (github.event_name == 'push' || github.event.ref_type == 'branch') && (github.ref == 'refs/heads/release/ast-1.2.0-preview.3' || github.ref == 'refs/heads/publish/ast-1.2.0-preview.3') && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [win, arm64, x86_64]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - name: Build exact package from this commit, verified vendor inputs
+        run: python3 -B packaging/ast/qa/build.py "${{ matrix.target }}" "$RUNNER_TEMP/ast-candidate"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-${{ matrix.target }}
+          path: ${{ runner.temp }}/ast-candidate/release/
+          if-no-files-found: error
+          retention-days: 7
+  native:
+    needs: build
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: win, host: windows-2022}
+          - {target: arm64, host: macos-15}
+          - {target: x86_64, host: macos-15-intel}
+    runs-on: ${{ matrix.host }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: candidate-${{ matrix.target }}
+          path: ${{ runner.temp }}/packages
+      - name: Verify and execute exact Windows candidate as a fresh non-admin user
+        if: matrix.target == 'win'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $pkg=Join-Path $env:RUNNER_TEMP 'packages'
+          $r=Get-Content -Raw -LiteralPath (Join-Path $pkg 'win.json') | ConvertFrom-Json
+          $tree=(git rev-parse 'HEAD^{tree}').Trim()
+          $name='AST-1.2.0-preview.3-Windows-x64-Branded-Setup.exe'
+          if ($r.commit -cne $env:GITHUB_SHA -or $r.tree -cne $tree -or $r.file -cne $name -or $r.target -cne 'win') {throw 'Wrong package'}
+          $env:AST_QA_TREE=$tree
+          $setup=Join-Path $pkg $name
+          if ((Get-Item -LiteralPath $setup).Length -ne $r.bytes){throw 'Wrong package length'}
+          ./packaging/ast/qa/host.ps1 -Setup $setup -ExpectedHash $r.sha256 -Worker (Resolve-Path ./packaging/ast/qa/worker.ps1) -VendorMode all
+      - name: Verify and execute exact package on matching Mac
+        if: matrix.target != 'win'
+        env: {TARGET: '${{ matrix.target }}'}
+        run: |
+          set -euo pipefail
+          pkg="$RUNNER_TEMP/packages"
+          name="AST-1.2.0-preview.3-macOS-$TARGET-Preview.zip"
+          tree=$(git rev-parse 'HEAD^{tree}')
+          test "$(jq -r .commit "$pkg/$TARGET.json")" = "$GITHUB_SHA"
+          test "$(jq -r .tree "$pkg/$TARGET.json")" = "$tree"
+          test "$(jq -r .target "$pkg/$TARGET.json")" = "$TARGET"
+          test "$(jq -r .file "$pkg/$TARGET.json")" = "$name"
+          test "$(shasum -a256 "$pkg/$name" | awk '{print $1}')" = "$(jq -r .sha256 "$pkg/$TARGET.json")"
+          python3 -B packaging/ast/qa/mac.py "$pkg/$name" "$TARGET" "$GITHUB_SHA" "$tree"
+  publish:
+    if: github.ref == 'refs/heads/publish/ast-1.2.0-preview.3' && (github.event_name == 'push' || github.event_name == 'create') && !github.event.deleted
+    needs: [build, native]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: candidate-*
+          path: ${{ runner.temp }}/exact-packages
+      - name: Release only these native-tested bytes on current public main
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: python3 -B packaging/ast/qa/release.py "$RUNNER_TEMP/exact-packages"

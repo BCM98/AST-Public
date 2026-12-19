@@ -9,7 +9,7 @@ from importlib.metadata import PackageNotFoundError, version
 from .base import ROOT, Blocked, read
 from .cli import doctor, self_test
 from .execute import three_root
-from .tool_provisioning import ProvisionError
+from .tool_provisioning import PINS, ProvisionError
 
 LANGS = {"vi", "en", "zh-Hans"}
 INSTALLABLE = {"node", "rg"}  # Must also have a fixed Windows x64 vendor pin.
@@ -76,7 +76,15 @@ class Toolbox:
             workflows.append({**wf, "active": id in proof["workflows"],
                               "available": proof["workflows"].get(id) == "AVAILABLE",
                               "ready": proof["agent_ready"].get(id) is True})
+        # Read-only catalog metadata. Display the WHOLE plan before the click. Do not
+        # acquire or consume a grant, get an archive, or run an installer here.
+        active = {tool_id for wf in workflows if wf["active"] for tool_id in wf["tools"]}
+        downloads = [self._visible({**PINS[row["id"]], "tool": row["id"],
+                                    "scope": "per-user", "architecture": "windows-x64"})
+                     for row in sorted(status, key=lambda r: r["id"])
+                     if auto and row["id"] in INSTALLABLE & active and row["state"] == "MISSING"]
         return {"rows": status, "workflows": workflows, "auto_install_supported": auto,
+                "required_downloads": downloads,
                 "external_agent_authorized": False,
                 "legacy_skill_counts": {"total":111,"workflow":9,"linked_code":28,"reference_docs":74}}
 

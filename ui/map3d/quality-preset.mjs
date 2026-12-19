@@ -3,7 +3,7 @@ export const ART_SCHEMA='ast.map3d.art/1';
 export const ART_STYLE='lotus-art/2';
 export const ART_ASSETS=Object.freeze({generator:'ast.lotus.proc/2',materialMode:'cedar-spring'});
 export const ART_PRESET_KEY='ast.map3d.saved-art/1';
-const DEFAULT_NAME='Map 3D siêu thực',LEVELS=new Set(['high','balanced','low']);
+const DEFAULT_NAME='Đào Nguyên · cổ trang bán hiện thực',LEVELS=new Set(['high','balanced','low']);
 const WORLD_VIEWS=new Set(['overview','lookout','pass','wetland','terrace','world-plan','world-custom']);
 const VIEWS=new Set(['shore','bridge','wide','plan','custom',...WORLD_VIEWS]);
 function fail(label){throw new TypeError('Preset hình ảnh AST không hợp lệ: '+label+'.');}

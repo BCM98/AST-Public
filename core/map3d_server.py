@@ -39,6 +39,8 @@ FILES = {
     '/ui/map3d/quality-world512.mjs': 'text/javascript',
     '/ui/map3d/quality-grid512.mjs': 'text/javascript',
     '/ui/map3d/quality-grid512.css': 'text/css',
+    '/examples/map3d/lotus50.json': 'application/json',
+    '/examples/map3d/dao-nguyen.art.json': 'application/json',
     '/examples/map3d/lotus512.json': 'application/json',
     '/examples/map3d/lotus512-profile.json': 'application/json',
     '/examples/map3d/viewer-config.json': 'application/json',

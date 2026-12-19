@@ -10,6 +10,12 @@ AST chia công việc theo vai trò, đầu vào, công cụ và tiêu chí ki�
 
 [Giới thiệu đầy đủ](docs/INTRODUCTION.vi.md) · [POM cho tác nhân AI](docs/AI_AGENT_GUIDE.md) · [Luồng và skill sản xuất](docs/WORKFLOW_SKILLS.md)
 
+## AST 1.2 · Preview 3: map cổ trang bán hiện thực
+
+Mở **Studio → Map 3D** và chọn cảnh Đào Nguyên. Preset mỹ thuật (ánh sáng, sương, nước, mật độ cây và seed) đi kèm ứng dụng; có thể lưu ra JSON để dùng lại cho map khác mà không ghi đè bố cục. Có cảnh hồ sen **50 × 50 m** và bản đồ **512 × 512 m**. Đồ họa là cảnh Three.js/WebGL2 dựng thật, không phải ảnh AI hoặc cam kết ảnh thật.
+
+Trong Studio trên Windows x64, nút cài các thành phần còn thiếu áp dụng cho danh sách đã hiện trên màn hình. Python, Pillow, psutil và Three.js đã nằm trong bộ cài; chỉ Node.js và Ripgrep cần tải nếu còn thiếu. Không tự cài công cụ ngoài danh sách, không yêu cầu quyền quản trị, không tự đăng nhập hay gắn sao GitHub. Người muốn ủng hộ có thể mở trang dự án và chọn **Star** trên GitHub, hoặc ẩn lời mời.
+
 ## Tải AST
 
 | Phiên bản | Tệp tải |
@@ -57,7 +63,7 @@ Bản xem trước 1.2 hiển thị **40 mục chính**; bật **Xem 47 dòng da
 
 Python 3.12, Pillow, psutil và Three.js tạo phần nền. Ba luồng GLB cần Node.js ≥22; tra ký hiệu C# cần Ripgrep ≥15.2.0. [Bảng phụ thuộc theo hệ điều hành](docs/DEPENDENCIES.md) tách bộ đã đóng gói, công cụ tải sau khi duyệt và công cụ phải tự cài. Studio dùng tiếng Việt, English và 简体中文.
 
-## Tạo bố cục map 3D (ứng viên Preview 3)
+## Tạo bố cục map 3D
 
 Bản nguồn nhánh này có **Map 3D** trong bảng điều khiển Studio để xem và chỉnh ô ngay bằng Three.js. Có thể tạo một bộ chỉnh map dùng ngoại tuyến bằng lệnh `map3d-preview`; tải và mở lại recipe JSON để tiếp tục. [Mở hướng dẫn Map 3D](docs/MAP3D.md). Chỉ xác nhận tuyến đi trên lưới, chưa chứng nhận va chạm hay khả năng chơi trong game. Các link bộ cài hiện tại chưa có tính năng này.
 
@@ -79,7 +85,7 @@ Mở địa chỉ cục bộ được in trên cùng máy; không chia sẻ URL 
 
 ## Cập nhật AST trên Windows x64
 
-Trong Studio, **Cập nhật AST** tách hai lựa chọn mặc định tắt: tự tải bản ổn định và tự cài sau khi thoát. Kiểm tra thủ công không tự cho phép cài. Chỉ dùng chữ ký phát hành đã xác minh. **Bản 1.2.0-preview.2 chưa gắn khóa của nhà phát hành**: các lựa chọn bị vô hiệu, không kiểm tra mạng hay tự chạy tệp. Bản trước chưa có bộ kết nối cần nâng cấp lần đầu bằng tay. [Quy trình xác minh và phát hành](docs/UPDATES.md).
+Trong Studio, **Cập nhật AST** tách hai lựa chọn mặc định tắt: tự tải bản ổn định và tự cài sau khi thoát. Kiểm tra thủ công không tự cho phép cài. Chỉ dùng chữ ký phát hành đã xác minh. **Bản Preview 2 và Preview 3 chưa gắn khóa của nhà phát hành**: các lựa chọn bị vô hiệu, không kiểm tra mạng hay tự chạy tệp. Bản trước chưa có bộ kết nối cần nâng cấp lần đầu bằng tay. [Quy trình xác minh và phát hành](docs/UPDATES.md).
 
 ## Xưởng sáng tạo cục bộ
 Dựng bản đồ **Đào Nguyên 512 × 512 mét** (64 × 64 ô × 8 m); chỉnh hồ sen GLSL, lưu preset hình ảnh, làm VFX, tổng hợp SFX và thiết kế HUD. Dùng **Tham vấn hình ảnh** để xem lệnh vẽ và tam giác gửi thật, không phải điểm thẩm mỹ. Bàn giao Unity hỗ trợ map nhỏ, quy hoạch 512 m, cảnh mesh 512 m và WAV; chưa chạy Editor native. Xem [hướng dẫn chạy bản nguồn](docs/PRODUCTION_LOTUS.md). Không có trong bộ cài Preview 2.

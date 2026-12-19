@@ -137,6 +137,37 @@ vm.runInContext(source, context, {filename: 'ui/app.js'});
   await element('review-required-tools').onclick();
   assert.equal(network.length, 0);
 
+  // Single-click path: full immutable plan visible without creating grants or
+  // downloading. One click (double-click suppressed) signs exactly those terms.
+  const pins = [
+   {tool:'node',version:'26.15.0',url:'https://nodejs.org/fixture.exe',bytes:99895112,sha256:'1'.repeat(64),scope:'per-user',architecture:'windows-x64',checksum_source:'https://nodejs.org/sums'},
+   {tool:'rg',version:'15.2.0',url:'https://github.com/fixture.zip',bytes:1789611,sha256:'2'.repeat(64),scope:'per-user',architecture:'windows-x64',checksum_source:'https://api.github.com/fixture'}];
+  context.catalogFixture.required_downloads=pins;
+  context.catalogFixture.auto_install_supported=true;
+  context.catalogFixture.rows[1].state='MISSING';
+  vm.runInContext('catalogFresh=true; paintCatalog()',context);
+  assert.equal(network.length,0); assert.equal(element('approve-all-required').disabled,false);
+  assert.equal(element('required-package-details').children.length,2);
+  assert.match(element('required-package-details').children[0].textContent,/Node.js.*99895112.*https:/);
+  assert.match(element('required-package-total').textContent,/101684723/);
+  const once=element('approve-all-required').onclick(); await element('approve-all-required').onclick();
+  assert.equal(network.length,1); const signed=network.shift();
+  assert.equal(signed.endpoint,'api/toolbox-offer'); assert.deepEqual(signed.request,{tools:['node','rg']});
+  signed.complete({state:'CONSENT_REQUIRED',nonce:'signed',items:pins});await new Promise(setImmediate);
+  assert.equal(network.length,1); const runOnce=network.shift();assert.equal(runOnce.endpoint,'api/toolbox-confirm');
+  assert.deepEqual(runOnce.request,{nonce:'signed',consent:true});runOnce.complete({state:'INSTALLED'});await once;
+  for(const field of ['version','url','sha256','bytes','scope','architecture','checksum_source']){
+   vm.runInContext('catalogFresh=true;paintCatalog()',context);
+   const runMismatch=element('approve-all-required').onclick();
+   network.shift().complete({state:'CONSENT_REQUIRED',nonce:'stale',items:[{...pins[0],[field]:'changed'},pins[1]]});
+   await new Promise(setImmediate);assert.equal(network.length,1);
+   const reject=network.shift();assert.equal(reject.endpoint,'api/toolbox-decline');
+   reject.complete({state:'DECLINED'});await runMismatch;assert.equal(network.length,0);
+  }
+  vm.runInContext('catalogFresh=false;paintCatalog()',context);
+  assert.equal(element('approve-all-required').disabled,true);
+  await element('approve-all-required').onclick();assert.equal(network.length,0);
+
   // The dashboard uses actual readiness from the same catalog as Toolbox.
   context.catalogFixture.workflows = [
     {id:'WF-IMAGE',active:true,available:true,ready:true,tools:['python'],skills:[]},

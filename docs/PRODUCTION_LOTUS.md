@@ -1,4 +1,12 @@
 # AST: xưởng tạo tài sản và preset hồ sen
+## Luồng Map 3D cổ trang bán hiện thực · Đào Nguyên (cài sẵn)
+
+Mở **Studio → Map 3D cổ trang bán hiện thực · Đào Nguyên 50 m** hoặc **Xưởng sáng tạo → Map**. Liên Trì có sân đất và lưới 50 × 50 m (1 m/ô), cầu gỗ, hồ sen, đào và thông. Núi xa chỉ là phông cảnh; tuyến S/G là phép thử lưới, không phải chứng nhận va chạm. Chế độ 512 m vẫn có lối vào riêng và xuất cảnh thử cho Unity. Bản 50 m chưa xuất cảnh Unity.
+
+Từ nguồn: `python launcher.py map3d-preview --output den-dao-nguyen` (tương đương `--preset dao-nguyen`). Chạy `python den-dao-nguyen/serve-preview.py`. Các tên `lotus` (36 × 32), `lotus50`, `lotus512` và `--demo` tiếp tục được hỗ trợ.
+
+Màu, ánh sáng, sương, nước, mật độ cây, mức chất lượng và seed ở **examples/map3d/dao-nguyen.art.json** được nạp từ tệp cục bộ khi mở Liên Trì/Thung Lũng. Nhấn **Áp lại Đào Nguyên** để khôi phục mỹ thuật mà không đổi lưới, S/G, hoặc góc máy. Qua **Preset mỹ thuật**, xuất JSON để mang sang máy khác. Mức Cao dùng phản chiếu; nếu máy chậm có thể chọn Cân bằng. Không cần tải asset, tài khoản hay ảnh tham chiếu ngoài.
+
 Từ **AST Studio → Xưởng sáng tạo**: Map là trình xem/chỉnh có dựng 3D bằng Three.js; VFX là tác giả hiệu ứng hạt, SFX tổng hợp âm thanh và xuất WAV, UI thiết kế HUD. Đây là bốn công cụ tạo nội dung riêng, không phải kết quả “đã đạt” của năm workflow kiểm định.
 
 ## Dựng bản offline
@@ -25,7 +33,7 @@ Trong Sửa bản đồ chọn **Gửi sang Unity**, hoặc dùng nút tại xư
 
 
 ### Preset hình ảnh lưu được
-Mở **Preset hình ảnh** ở góc đang muốn giữ, chỉnh seed/mật độ cây, ánh sáng, sương, gợn nước và ống kính rồi chọn **Lưu preset Map 3D siêu thực**. AST tải tệp `.ast-art.json` (bản chính để dùng lại sau lần chạy hoặc trên máy khác) và lưu danh sách nhanh tối đa 12 preset trên địa chỉ trình duyệt hiện tại nếu được phép. Nhấn **Áp dụng preset** hoặc **Nhập preset JSON** trên Hồ Sen hoặc Đào Nguyên 512 m. Đánh dấu **Giữ góc nhìn hiện tại** để chỉ lấy phong cách, không di chuyển máy quay. Góc dành riêng cho thung lũng (ví dụ Toàn thung lũng) tự giữ máy quay đích khi nhập vào Hồ Sen 36 m. Preset gốc vẫn giữ góc đã lưu cho lần dùng trên map 512 m. Tệp ghi `ast.map3d.art/1`, bản tạo hình `lotus-art/2`, bộ vật liệu, tier, seed, density, lighting, fog, water và camera thực. Không ghi lưới, va chạm, điểm S/G, WAV hay đường dẫn bên ngoài. Phần lớn hình học thủ tục có thể tái tạo khi giữ cùng phiên bản; pixel, tốc độ, ánh sáng cuối còn tùy bộ dựng. Không cam kết tái tạo ảnh thật hay template bất kỳ.
+Mở **Preset hình ảnh** ở góc đang muốn giữ, chỉnh seed/mật độ cây, ánh sáng, sương, gợn nước và ống kính rồi chọn **Lưu preset Đào Nguyên · cổ trang bán hiện thực**. AST tải tệp `.ast-art.json` (bản chính để dùng lại sau lần chạy hoặc trên máy khác) và lưu danh sách nhanh tối đa 12 preset trên địa chỉ trình duyệt hiện tại nếu được phép. Nhấn **Áp dụng preset** hoặc **Nhập preset JSON** trên Hồ Sen hoặc Đào Nguyên 512 m. Đánh dấu **Giữ góc nhìn hiện tại** để chỉ lấy phong cách, không di chuyển máy quay. Góc dành riêng cho thung lũng (ví dụ Toàn thung lũng) tự giữ máy quay đích khi nhập vào Hồ Sen 36 m. Preset gốc vẫn giữ góc đã lưu cho lần dùng trên map 512 m. Tệp ghi `ast.map3d.art/1`, bản tạo hình `lotus-art/2`, bộ vật liệu, tier, seed, density, lighting, fog, water và camera thực. Không ghi lưới, va chạm, điểm S/G, WAV hay đường dẫn bên ngoài. Phần lớn hình học thủ tục có thể tái tạo khi giữ cùng phiên bản; pixel, tốc độ, ánh sáng cuối còn tùy bộ dựng. Không cam kết tái tạo ảnh thật hay template bất kỳ.
 
 
 ### Dựng Map · Thung Lũng Đào Nguyên 512 × 512 mét
