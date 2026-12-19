@@ -281,7 +281,7 @@ $('updates-download').onclick=()=>{
  const {version,sha256}=updates.release;
  refreshUpdates('download',{version,sha256,consent:true});
 };
-(async()=>{const setup=await get('api/locale');lang=setup.locale;maps=setup.labels;map3dPreview=setup.map3d_preview===true;
+(async()=>{const setup=await get('api/locale');lang=setup.locale;maps=setup.labels;map3dPreview=setup.map3d_preview===true;if($('world512-open'))$('world512-open').hidden=setup.world512_preview!==true; if($('lotus-open'))$('lotus-open').hidden=setup.lotus_preview!==true; if($('production-hub'))$('production-hub').hidden=setup.production_preview!==true;
  refreshUpdates();try{node=await get('api/tools');}catch{}paint();await refreshCatalog();
  if(setup.launch_proof===true){
   function reportReady(){

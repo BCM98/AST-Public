@@ -23,6 +23,47 @@ LIMIT = 20_000_000
 ASSETS = {"": ("index.html", "text/html"), "style.css": ("style.css", "text/css"),
           "app.js": ("app.js", "application/javascript")}
 MAP_ASSETS = {
+    'ui/production/unity.html': 'text/html',
+    'ui/production/unity.mjs': 'text/javascript',
+    'unity/Editor/ASTBridgeImporter.cs': 'application/octet-stream',
+    'docs/UNITY_BRIDGE.md': 'text/plain',
+    'ui/production/index.html': 'text/html',
+    'ui/production/vfx.html': 'text/html',
+    'ui/production/vfx.mjs': 'text/javascript',
+    'ui/production/sfx.html': 'text/html',
+    'ui/production/sfx.mjs': 'text/javascript',
+    'ui/production/hud.html': 'text/html',
+    'ui/production/hud.mjs': 'text/javascript',
+
+    'ui/map3d/quality-metrics.mjs': 'text/javascript',
+    'ui/map3d/quality-advisor.mjs': 'text/javascript',
+    'ui/map3d/quality-guidance.mjs': 'text/javascript',
+    'ui/production/hud.css': 'text/css',
+    'ui/production/hud-runtime.css': 'text/css',
+    'ui/production/index.css': 'text/css',
+    'ui/production/sfx.css': 'text/css',
+    'ui/production/unity.css': 'text/css',
+    'ui/production/vfx.css': 'text/css',
+    'ui/map3d/quality-advisor.css': 'text/css',
+    'ui/map3d/quality-preset.mjs': 'text/javascript',
+    'ui/map3d/quality-art-controls.mjs': 'text/javascript',
+    'ui/map3d/quality-world512.mjs': 'text/javascript',
+    'ui/map3d/quality-grid512.mjs': 'text/javascript',
+    'ui/map3d/quality-grid512.css': 'text/css',
+    'examples/map3d/lotus512.json': 'application/json',
+    'examples/map3d/lotus512-profile.json': 'application/json',
+    'examples/map3d/viewer-config.json': 'application/json',
+    'ui/map3d/quality-wetland512.mjs': 'text/javascript',
+    'ui/map3d/quality.html': 'text/html',
+    'ui/map3d/quality.css': 'text/css',
+    'ui/map3d/quality-viewer.mjs': 'text/javascript',
+    'ui/map3d/quality-water.mjs': 'text/javascript',
+    'ui/map3d/quality-land.mjs': 'text/javascript',
+    'ui/map3d/quality-bridge.mjs': 'text/javascript',
+    'ui/map3d/quality-foliage.mjs': 'text/javascript',
+    'examples/map3d/lotus.json': 'application/json',
+    'examples/map3d/lotus-style.json': 'application/json',
+
     "ui/map3d/index.html": "text/html",
     "ui/map3d/styles.css": "text/css",
     "ui/map3d/viewer.mjs": "application/javascript",
@@ -199,7 +240,11 @@ def main(open_browser=False):
 
     toolbox = Toolbox(tool)
     updates = Updates(job_lock)
-    map3d_preview = all((ROOT / path).is_file() for path in MAP_ASSETS)
+    def has(paths): return all((ROOT / path).is_file() for path in paths)
+    map3d_preview = has(("ui/map3d/index.html","ui/map3d/styles.css","ui/map3d/viewer.mjs","examples/map3d/demo.json","vendor/three/build/three.core.js","vendor/three/build/three.module.js"))
+    lotus_preview = map3d_preview and has(n for n in MAP_ASSETS if ("quality" in n or "lotus" in n) and "512" not in n)
+    world512_preview = lotus_preview and has(n for n in MAP_ASSETS if "512" in n or "viewer-config" in n)
+    production_preview = lotus_preview and has(n for n in MAP_ASSETS if n.startswith(("ui/production/","unity/","docs/")))
     token=secrets.token_urlsafe(32)
     prefix="/"+token+"/"
     locale=within(HOME/"config"/"locale.json")
@@ -214,7 +259,7 @@ def main(open_browser=False):
             self.send_header("Cache-Control","no-store")
             self.send_header("Referrer-Policy","no-referrer")
             self.send_header("X-Content-Type-Options","nosniff")
-            self.send_header("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+            self.send_header("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
             if download:
                 self.send_header("Content-Disposition",'attachment; filename="'+download+'"')
             self.send_header("Content-Length",str(len(payload)))
@@ -238,12 +283,13 @@ def main(open_browser=False):
                     launch_proof.emit("document", self.headers.get("User-Agent", ""))
                 return
             if map3d_preview and key in MAP_ASSETS:
-                return self.send((ROOT / key).read_bytes(), MAP_ASSETS[key])
+                if not (ROOT / key).is_file(): return self.json({"error":"NOT_FOUND"},404)
+                return self.send((ROOT / key).read_bytes(), MAP_ASSETS[key],download=Path(key).name if key in {"unity/Editor/ASTBridgeImporter.cs","docs/UNITY_BRIDGE.md"} else None)
             if key=="guide":return self.send((ROOT/"docs"/"AI_AGENT_GUIDE.md").read_bytes(),"text/plain")
             if key=="api/locale":
                 user=read(locale).get("locale") if locale.is_file() else "vi"
                 self.json({"locale":user if user in SAFE_LANGS else "vi","labels":locales,
-                           "map3d_preview": map3d_preview,
+                           "map3d_preview": map3d_preview, "lotus_preview":lotus_preview, "world512_preview":world512_preview, "production_preview":production_preview,
                            **({"launch_proof": True} if launch_proof.enabled else {})})
                 seen_browser.set()
                 return

@@ -3,6 +3,7 @@
 Does not run the installer or publish assets.
 """
 from source_tree import collect
+from check_uninstall import check as preflight_cleanup, validate_cleanup
 import argparse, hashlib, json, os, pathlib, re, shutil, stat, subprocess, sys, urllib.request, zipfile
 P=pathlib.Path
 PINFILES=[
@@ -21,6 +22,8 @@ ap.add_argument('--local-vendor-inputs',type=P)
 ap.add_argument('--local-nsis-debs',type=P)
 ap.add_argument('--inputs-cache',type=P)
 arg=ap.parse_args()
+# Fail fast on a stale fixed uninstaller before staging or fetching any pinned inputs.
+preflight_cleanup(HERE)
 output=arg.output.resolve();output.mkdir(exist_ok=False,parents=True)
 media=output/'media';media.mkdir()
 dlroot=(arg.inputs_cache or output/'inputs');dlroot.mkdir(exist_ok=True,parents=True)
@@ -95,9 +98,8 @@ vendor={n:h for n,h in paths.items() if not n.startswith('app/') and n not in ('
 if vendor!=reference:
  raise ValueError('reconstructed vendor inputs differ')
 uninstall=(HERE/'uninstall-fixed.nsh').read_text(encoding='utf-8')
-declared={line.strip()[17:-1].replace(chr(92),'/') for line in uninstall.splitlines() if line.strip().startswith('Delete "$INSTDIR'+chr(92))}
-if declared != (set(paths)-{'AST.ico'}):
- raise ValueError('uninstall payload drift '+repr(sorted(declared^set(paths))[:12]))
+# Independently recheck the actual staged media, not just the source lists.
+validate_cleanup(uninstall, set(paths)-{'AST.ico'})
 for p in media.rglob('*'):
  if p.is_file():os.utime(p,(1797361659,1797361659))
 setup=output/'AST-1.2.0-preview.3-Windows-x64-Branded-Setup.exe'

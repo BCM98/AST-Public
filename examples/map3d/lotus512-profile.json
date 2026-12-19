@@ -1,0 +1,8 @@
+{
+  "schema": "ast.scene/1",
+  "preset": "lotus",
+  "seed": 7401,
+  "quality": "high",
+  "waveSpeed": 0.65,
+  "rippleStrength": 0.68
+}

@@ -11,6 +11,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 RECIPE = "examples/map3d/demo.json"
 FILES = {
+    "LICENSE", "NOTICE",
     "map-report.json", RECIPE, "serve-preview.py", "START-HERE.txt",
     "ui/map3d/index.html", "ui/map3d/styles.css", "ui/map3d/viewer.mjs",
     "vendor/three/build/three.core.js", "vendor/three/build/three.module.js",
@@ -51,7 +52,7 @@ class Map3DPreviewTests(unittest.TestCase):
             data = (a / name).read_bytes()
             self.assertTrue(data, name)
             self.assertEqual(data, (b / name).read_bytes(), name)
-            if name.startswith("vendor/"):
+            if name.startswith("vendor/") or name in {"LICENSE", "NOTICE"}:
                 self.assertEqual(data, (ROOT / name).read_bytes(), name)
         recipe = (a / RECIPE).read_bytes()
         self.assertEqual(json.loads(recipe), self.recipe)
@@ -69,6 +70,22 @@ class Map3DPreviewTests(unittest.TestCase):
         for (x, z), c in walls.items():
             self.assertEqual((c["min"], c["max"]), ([2*x, 0, 2*z], [2*x + 2, 2, 2*z + 2]))
         self.assertFalse((self.tmp / "home-a").exists())
+
+    def test_offline_verify_checks_all_files_and_detects_a_missing_or_changed_asset(self):
+        out = self.tmp / "review"
+        self.cli(self.recipe, out)
+        report = json.loads((out / "map-report.json").read_bytes())
+        self.assertEqual(set(report["bundle_integrity"]["sha256"]), FILES - {"map-report.json"})
+        def verify():
+            run = subprocess.run([sys.executable, "-I", "-B", str(out / "serve-preview.py"), "--verify"],
+                                 capture_output=True, timeout=10, cwd=self.tmp)
+            return run.returncode, json.loads(run.stdout)
+        self.assertEqual(verify(), (0, {"state": "PASS", "checked": len(FILES) - 1, "mismatches": []}))
+        (out / "ui/map3d/styles.css").write_bytes(b"changed")
+        (out / "vendor/three/LICENSE").unlink()
+        code, result = verify()
+        self.assertEqual((code, result["state"]), (1, "MISMATCH"))
+        self.assertEqual(result["mismatches"], ["ui/map3d/styles.css", "vendor/three/LICENSE"])
 
     def test_blocked_maps_still_open_in_editor(self):
         for index, grid in enumerate((["S#G"], ["S#", "#G"])):

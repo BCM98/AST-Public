@@ -1,0 +1,373 @@
+// Install this trusted Editor source once in Assets/Editor. This does not belong in packets.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace Bcm98.Ast.UnityBridge
+{
+    public sealed class ASTBridgeImporter : EditorWindow
+    {
+        private const string Schema = "ast.unity.scene/1", PlanSchema = "ast.unity.plan/1";
+        private const int ManifestLimit = 2 * 1024 * 1024;
+        private const int WavLimit = 8 * 1024 * 1024;
+        private const string TargetRoot = "Assets/ASTBridge";
+        private const string PrefabName = "Scene.prefab";
+        private const string ReceiptName = "AST-Receipt.txt";
+        private static readonly Regex SafeId = new Regex(@"\A[a-z][a-z0-9_-]{0,47}\z", RegexOptions.CultureInvariant);
+        private static readonly Regex SafeSha = new Regex(@"\A[a-f0-9]{64}\z", RegexOptions.CultureInvariant);
+        private static readonly Regex Reserved = new Regex(@"\A(con|prn|aux|nul|com[1-9]|lpt[1-9])\z", RegexOptions.CultureInvariant);
+        private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
+        private static StringComparison PathComparison
+            => Path.DirectorySeparatorChar == '\\' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        private static string Project => Directory.GetParent(Application.dataPath).FullName;
+        private static string Inbox => Path.Combine(Project, "ASTInbox");
+        [Serializable] private sealed class Surface { public string id, kind; public float[] center, size; }
+        [Serializable] private sealed class PlanGrid { public float[] origin; public float cellSize; public string[] rows; }
+        [Serializable] private sealed class Point { public float[] position; }
+        [Serializable] private sealed class AudioItem { public string file, sha256; public bool loop; public float volume; }
+        [Serializable] private sealed class Manifest
+        {
+            public string schema, id, title, units, axes;
+            public Surface[] surfaces;
+            public PlanGrid plan;
+            public float[] spawn, goal;
+            public Point[] route;
+            public AudioItem[] audio;
+        }
+        private sealed class Packet
+        {
+            public string Folder, Sha;
+            public byte[] ManifestBytes, AudioBytes;
+            public Manifest Data;
+        }
+        private Packet preview;
+        private string status = "";
+        [MenuItem("Tools/AST/Import Map Packet")]
+        private static void Open() => GetWindow<ASTBridgeImporter>("AST Map Packet");
+
+        private static void Require(bool condition, string error)
+        {
+            if (!condition) throw new InvalidDataException(error);
+        }
+        private static string Canonical(string path)
+            => Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        private static void NoLinks(string path)
+        {
+            Require((File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0, "Symbolic links / junctions are not supported: " + path);
+        }
+        private static bool Exists(string path)
+        {
+            try { File.GetAttributes(path); return true; }
+            catch (FileNotFoundException) { return false; }
+            catch (DirectoryNotFoundException) { return false; }
+        }
+        private static byte[] ReadBounded(string path, int max)
+        {
+            NoLinks(path);
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                Require(stream.Length > 0 && stream.Length <= max, "Missing or oversized file: " + Path.GetFileName(path));
+                var bytes = new byte[(int)stream.Length];
+                int pos = 0;
+                while (pos < bytes.Length)
+                {
+                    int count = stream.Read(bytes, pos, bytes.Length - pos);
+                    Require(count > 0, "File changed while reading.");
+                    pos += count;
+                }
+                Require(stream.ReadByte() < 0, "File changed while reading.");
+                return bytes;
+            }
+        }
+        private static string Hash(byte[] bytes)
+        {
+            using (var sha = SHA256.Create())
+            {
+                var output = new StringBuilder(64);
+                foreach (byte b in sha.ComputeHash(bytes)) output.Append(b.ToString("x2", CultureInfo.InvariantCulture));
+                return output.ToString();
+            }
+        }
+        private static bool Finite(float f) => !float.IsNaN(f) && !float.IsInfinity(f);
+        private static Vector3 Vec(float[] raw, bool size = false)
+        {
+            Require(raw != null && raw.Length == 3, "Expected a 3D vector.");
+            foreach (float f in raw)
+                Require(Finite(f) && (size ? (f >= .001f && f <= 6500f) : Mathf.Abs(f) <= 10000f), "Vector out of range.");
+            return new Vector3(raw[0], raw[1], raw[2]);
+        }
+        private static uint U32(byte[] b, int i)
+            => (uint)b[i] | (uint)b[i + 1] << 8 | (uint)b[i + 2] << 16 | (uint)b[i + 3] << 24;
+        private static int U16(byte[] b, int i) => b[i] | b[i + 1] << 8;
+        private static bool Tag(byte[] b, int i, string s)
+        {
+            for (int n = 0; n < s.Length; n++) if (b[i + n] != s[n]) return false;
+            return true;
+        }
+        private static void ValidateWav(byte[] b)
+        {
+            Require(b.Length >= 46 && Tag(b, 0, "RIFF") && Tag(b, 8, "WAVE") && (long)U32(b, 4) + 8 == b.Length,
+                "Only RIFF WAV is accepted.");
+            bool fmt = false, data = false;
+            int align = 0;
+            for (int at = 12; at < b.Length;)
+            {
+                Require(at + 8 <= b.Length, "Truncated WAV.");
+                uint length = U32(b, at + 4);
+                int start = at + 8;
+                long next = (long)start + length + (length % 2);
+                Require(next <= b.Length, "Truncated WAV data.");
+                if (Tag(b, at, "fmt "))
+                {
+                    Require(!fmt && length >= 16 && length <= 40 && U16(b, start) == 1, "Only uncompressed PCM.");
+                    int ch = U16(b, start + 2), bits = U16(b, start + 14);
+                    uint hz = U32(b, start + 4);
+                    align = ch * bits / 8;
+                    Require((ch == 1 || ch == 2) && (bits == 16 || bits == 24) && hz >= 8000 && hz <= 48000
+                        && U16(b, start + 12) == align && U32(b, start + 8) == hz * (uint)align, "Unsupported WAV format.");
+                    fmt = true;
+                }
+                else if (Tag(b, at, "data"))
+                {
+                    Require(!data && fmt && length >= (uint)align && length % (uint)align == 0, "Invalid WAV frames.");
+                    data = true;
+                }
+                at = (int)next;
+            }
+            Require(fmt && data, "Missing WAV data.");
+        }
+        // A plan has an exact grid-to-world contract, not reconstructed terrain.
+        private static Vector3 PlanCell(int x, int z) => new Vector3(-236 + 8*x, 0, -236 + 8*z);
+        private static void ValidatePlan(Manifest m)
+        {
+            var plan = m.plan;
+            Require(plan != null && plan.cellSize == 8 && Vec(plan.origin).Equals(new Vector3(-240,0,-240))
+                && plan.rows != null && plan.rows.Length == 64, "Invalid plan grid or origin.");
+            int startCount = 0, goalCount = 0, span = 0;
+            for (int z = 0; z < 64; z++)
+            {
+                string row = plan.rows[z];
+                Require(row != null && row.Length == 64, "Invalid plan row.");
+                int start = -1;
+                for (int x = 0; x <= 64; x++)
+                {
+                    char tile = x == 64 ? '#' : row[x];
+                    Require(".#SG".IndexOf(tile) >= 0, "Unknown plan tile.");
+                    if (tile == 'S') { startCount++; Require(Vec(m.spawn).Equals(PlanCell(x,z)), "Plan spawn mismatch."); }
+                    if (tile == 'G') { goalCount++; Require(Vec(m.goal).Equals(PlanCell(x,z)), "Plan goal mismatch."); }
+                    if (tile != '#') { if (start < 0) start = x; continue; }
+                    if (start < 0) continue;
+                    Require(span < m.surfaces.Length, "Missing visual span.");
+                    var b = m.surfaces[span++];
+                    Require(b.id == "plan-" + z.ToString(CultureInfo.InvariantCulture) + "-" + start.ToString(CultureInfo.InvariantCulture)
+                        && Vec(b.center).Equals(new Vector3(-240 + 4*(start+x), -.025f, -236 + 8*z))
+                        && Vec(b.size, true).Equals(new Vector3(8*(x-start), .05f, 8)), "Visual span disagrees with plan grid.");
+                    start = -1;
+                }
+            }
+            Require(startCount == 1 && goalCount == 1 && span == m.surfaces.Length, "Invalid plan markers or span count.");
+            int lastX = -1, lastZ = -1;
+            foreach (var waypoint in m.route)
+            {
+                var pos = Vec(waypoint.position);
+                int x = Mathf.RoundToInt((pos.x + 236)/8), z = Mathf.RoundToInt((pos.z + 236)/8);
+                Require(x >= 0 && x < 64 && z >= 0 && z < 64 && plan.rows[z][x] != '#'
+                    && pos.Equals(PlanCell(x,z)) && (lastX < 0 || Math.Abs(lastX-x) + Math.Abs(lastZ-z) == 1),
+                    "Waypoints must occupy adjacent walkable plan cells.");
+                lastX = x; lastZ = z;
+            }
+        }
+        private static Packet ReadPacket(string folder)
+        {
+            folder = Canonical(folder);
+            Require(string.Equals(Path.GetDirectoryName(folder), Canonical(Inbox), PathComparison),
+                "Pick one packet folder immediately inside this Unity project's ASTInbox.");
+            NoLinks(Project); NoLinks(Inbox); NoLinks(folder);
+            var bytes = ReadBounded(Path.Combine(folder, "manifest.json"), ManifestLimit);
+            var m = JsonUtility.FromJson<Manifest>(StrictUtf8.GetString(bytes));
+            Require(m != null && (m.schema == Schema || m.schema == PlanSchema) && m.units == "m" && m.axes == "x-right,y-up,z-forward",
+                "Unsupported packet schema/axes.");
+            Require(m.id != null && SafeId.IsMatch(m.id) && !Reserved.IsMatch(m.id), "Invalid packet ID.");
+            Require(!string.IsNullOrWhiteSpace(m.title) && m.title.Length <= 160 && m.title == m.title.Trim(), "Invalid title.");
+            foreach (char c in m.title) Require(!char.IsControl(c), "Invalid title character.");
+            Require(m.surfaces != null && m.surfaces.Length > 0 && m.surfaces.Length <= 4096, "Invalid surface count.");
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var surface in m.surfaces)
+            {
+                Require(surface != null && surface.id != null && SafeId.IsMatch(surface.id) && ids.Add(surface.id)
+                    && (m.schema == PlanSchema ? surface.kind == "plan" : surface.kind == "ground" || surface.kind == "bridge" || surface.kind == "wall"), "Invalid or duplicate surface.");
+                Vec(surface.center); Vec(surface.size, true);
+            }
+            Vec(m.spawn); Vec(m.goal);
+            Require(m.route != null && m.route.Length <= 4096 && m.route.Length != 1, "Invalid route.");
+            foreach (var point in m.route) { Require(point != null, "Invalid route point."); Vec(point.position); }
+            if (m.route.Length > 0)
+            {
+                Require(Vec(m.route[0].position) == Vec(m.spawn) && Vec(m.route[m.route.Length - 1].position) == Vec(m.goal),
+                    "Route and marker positions do not match.");
+            }
+            if (m.schema == PlanSchema) ValidatePlan(m);
+            Require(m.audio != null && m.audio.Length <= 1, "Accepts at most one optional WAV.");
+            byte[] wav = null;
+            if (m.audio.Length == 1)
+            {
+                var item = m.audio[0];
+                Require(item != null && item.file == "ambient.wav" && item.sha256 != null && SafeSha.IsMatch(item.sha256)
+                    && Finite(item.volume) && item.volume >= 0 && item.volume <= 1, "Invalid WAV settings.");
+                wav = ReadBounded(Path.Combine(folder, "ambient.wav"), WavLimit);
+                Require(Hash(wav) == item.sha256, "WAV SHA-256 mismatch.");
+                ValidateWav(wav);
+            }
+            return new Packet { Folder = folder, Sha = Hash(bytes), ManifestBytes = bytes, AudioBytes = wav, Data = m };
+        }
+        private void OnGUI()
+        {
+            EditorGUILayout.HelpBox("Local only. Pick a packet in this project's ASTInbox. Preview makes no edits. Import creates a new prefab and optional WAV only under Assets/ASTBridge. The running scene and project settings are not modified.", MessageType.Info);
+            EditorGUILayout.TextField("Unity project", Project);
+            if (GUILayout.Button("1. Select packet and preview"))
+            {
+                var folder = EditorUtility.OpenFolderPanel("Pick a packet inside ASTInbox", Inbox, "");
+                if (!string.IsNullOrEmpty(folder))
+                {
+                    preview = null;
+                    try { preview = ReadPacket(folder); status = "Validated; no files written."; }
+                    catch (Exception error) { status = error.Message; }
+                }
+            }
+            if (preview != null)
+            {
+                var m = preview.Data;
+                EditorGUILayout.LabelField(m.title, EditorStyles.boldLabel);
+                if (m.schema == PlanSchema) EditorGUILayout.HelpBox("512 m semantic plan at Y=0: markers, route, visual spans only. No colliders, terrain, materials or NavMesh.", MessageType.Info);
+                EditorGUILayout.LabelField("Destination", TargetRoot + "/" + m.id + "/");
+                EditorGUILayout.LabelField("Surfaces / route points / WAV", m.surfaces.Length + " / " + m.route.Length + " / " + m.audio.Length);
+                EditorGUILayout.LabelField("Manifest SHA-256");
+                EditorGUILayout.SelectableLabel(preview.Sha, EditorStyles.textField, GUILayout.Height(EditorGUIUtility.singleLineHeight));
+                using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+                if (GUILayout.Button("2. Import into current project"))
+                {
+                    if (!EditorUtility.DisplayDialog("Import AST map?", "Create generated assets under " + TargetRoot + "/" + m.id + "/ only. No existing packet is overwritten.", "Import", "Cancel")) return;
+                    try
+                    {
+                        var fresh = ReadPacket(preview.Folder);
+                        Require(fresh.Sha == preview.Sha, "Packet changed after preview. Select it again.");
+                        status = ImportPacket(fresh);
+                    }
+                    catch (Exception error) { status = "Import did not finish. " + error.Message; }
+                }
+            }
+            if (!string.IsNullOrEmpty(status)) EditorGUILayout.HelpBox(status, MessageType.None);
+        }
+        private static string Absolute(string assetPath)
+            => Path.Combine(Project, assetPath.Replace('/', Path.DirectorySeparatorChar));
+        private static void CreateAssetFolder(string parent, string name)
+        {
+            var path = parent + "/" + name;
+            var guid = AssetDatabase.CreateFolder(parent, name);
+            Require(!string.IsNullOrEmpty(guid) && AssetDatabase.GUIDToAssetPath(guid) == path,
+                "Could not reserve exact destination: " + path);
+            NoLinks(Absolute(path));
+        }
+        private static void WriteNew(string assetPath, byte[] bytes)
+        {
+            using (var s = new FileStream(Absolute(assetPath), FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                s.Write(bytes, 0, bytes.Length);
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
+        }
+        private static Transform Child(string n, Transform parent, Vector3 pos)
+        {
+            var go = new GameObject(n);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            return go.transform;
+        }
+        private static string ImportPacket(Packet p)
+        {
+            Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Stop Play mode before importing.");
+            Require(PrefabStageUtility.GetCurrentPrefabStage() == null, "Exit Prefab Mode before importing.");
+            NoLinks(Application.dataPath);
+            string root = Absolute(TargetRoot), target = TargetRoot + "/" + p.Data.id;
+            if (Exists(root)) { NoLinks(root); Require(AssetDatabase.IsValidFolder(TargetRoot), "ASTBridge folder is not a Unity asset folder."); }
+            else CreateAssetFolder("Assets", "ASTBridge");
+            if (Exists(Absolute(target)) || Exists(Absolute(target) + ".meta"))
+            {
+                NoLinks(Absolute(target));
+                var receipt = Absolute(target + "/" + ReceiptName);
+                var prefab = Absolute(target + "/" + PrefabName);
+                if (Exists(receipt) && Exists(prefab))
+                {
+                    NoLinks(prefab);
+                    var installedManifest = Absolute(target + "/manifest.json");
+                    var installedAudio = Absolute(target + "/ambient.wav");
+                    bool sameManifest = Exists(installedManifest) && Hash(ReadBounded(installedManifest, ManifestLimit)) == p.Sha;
+                    bool sameAudio = p.AudioBytes == null ? !Exists(installedAudio) :
+                        (Exists(installedAudio) && Hash(ReadBounded(installedAudio, WavLimit)) == p.Data.audio[0].sha256);
+                    if (StrictUtf8.GetString(ReadBounded(receipt, 128)) == p.Sha + "\n" && sameManifest && sameAudio
+                        && AssetDatabase.LoadAssetAtPath<GameObject>(target + "/" + PrefabName) != null)
+                        return "Already imported; no files changed.";
+                }
+                throw new IOException("Destination exists. Choose a new packet ID; existing assets were not changed.");
+            }
+            CreateAssetFolder(TargetRoot, p.Data.id);
+            AudioClip clip = null;
+            if (p.AudioBytes != null)
+            {
+                string wav = target + "/ambient.wav";
+                WriteNew(wav, p.AudioBytes);
+                clip = AssetDatabase.LoadAssetAtPath<AudioClip>(wav);
+                Require(clip != null, "Unity did not import the WAV. A partial output folder may remain.");
+            }
+            var before = SceneManager.GetActiveScene();
+            var scratch = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+            try
+            {
+                Require(scratch.IsValid() && SceneManager.SetActiveScene(scratch), "Could not open scratch scene.");
+                var sceneRoot = new GameObject(p.Data.title);
+                bool isPlan = p.Data.schema == PlanSchema;
+                var geometry = Child(isPlan ? "Semantic grid - no colliders" : "Blockout surfaces", sceneRoot.transform, Vector3.zero);
+                foreach (var b in p.Data.surfaces)
+                {
+                    var shape = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    if (isPlan) UnityEngine.Object.DestroyImmediate(shape.GetComponent<Collider>());
+                    shape.name = b.id;
+                    shape.transform.SetParent(geometry, false);
+                    shape.transform.localPosition = Vec(b.center);
+                    shape.transform.localScale = Vec(b.size, true);
+                }
+                var points = Child("Markers", sceneRoot.transform, Vector3.zero);
+                var spawn = Child("Spawn", points, Vec(p.Data.spawn));
+                Child("Goal", points, Vec(p.Data.goal));
+                var route = Child("Grid route (not a NavMesh)", sceneRoot.transform, Vector3.zero);
+                for (int i = 0; i < p.Data.route.Length; i++)
+                    Child("Waypoint " + i.ToString("D4", CultureInfo.InvariantCulture), route, Vec(p.Data.route[i].position));
+                if (clip != null)
+                {
+                    var audio = spawn.gameObject.AddComponent<AudioSource>();
+                    audio.clip = clip; audio.loop = p.Data.audio[0].loop; audio.volume = p.Data.audio[0].volume;
+                    audio.playOnAwake = false; audio.spatialBlend = 0;
+                }
+                if (isPlan) Require(sceneRoot.GetComponentsInChildren<Collider>(true).Length == 0, "A semantic plan must not add colliders.");
+                var output = target + "/" + PrefabName;
+                Require(!Exists(Absolute(output)), "Prefab file appeared during import; not overwriting it.");
+                PrefabUtility.SaveAsPrefabAsset(sceneRoot, output, out bool saved);
+                Require(saved, "Unity could not save the prefab. A partial output folder may remain.");
+            }
+            finally
+            {
+                if (before.IsValid() && before.isLoaded) SceneManager.SetActiveScene(before);
+                if (scratch.IsValid()) EditorSceneManager.CloseScene(scratch, true);
+            }
+            WriteNew(target + "/manifest.json", p.ManifestBytes);
+            WriteNew(target + "/" + ReceiptName, StrictUtf8.GetBytes(p.Sha + "\n"));
+            return "Imported " + target + "/" + PrefabName + ". Drag the prefab into a scene when ready.";
+        }
+    }
+}

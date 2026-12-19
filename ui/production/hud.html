@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>AST · Xưởng giao diện HUD</title>
+<link rel="stylesheet" href="./hud.css">
+<link id="hud-render-styles" rel="stylesheet" href="./hud-runtime.css">
+</head>
+<body>
+<header>
+  <span class="eyebrow">AST Production · Layout</span>
+  <h1>Xưởng giao diện HUD</h1>
+  <p>Bố trí thanh sinh lực, nhiệm vụ và phím hành động. Xem ngay ở các tỷ lệ màn hình, rồi lưu thiết lập để dùng lại.</p>
+  <p><a href="./index.html">← Về bộ công cụ sản xuất</a></p>
+</header>
+<main class="app">
+  <section class="stage" aria-labelledby="stage-heading">
+    <div class="stageHead">
+      <h2 id="stage-heading">Xem trước trong game</h2>
+      <label for="hud-viewport">Màn hình
+        <select id="hud-viewport">
+          <option value="desktop">16:9 · Desktop</option>
+          <option value="wide">21:9 · Siêu rộng</option>
+          <option value="mobile">9:16 · Di động</option>
+        </select>
+      </label>
+    </div>
+    <div class="wrapper">
+      <div class="game" id="hud-preview" data-viewport="desktop">
+        <div class="preview-scene" aria-hidden="true"></div>
+        <div id="hud-overlay"></div>
+      </div>
+    </div>
+    <p class="preview-note">Cảnh nền chỉ để xem bố cục; HUD xuất ra là lớp phủ trong suốt, không chứa cảnh nền hay mã game.</p>
+  </section>
+  <section class="control" aria-labelledby="control-heading">
+    <h2 id="control-heading">Bố cục &amp; nội dung</h2>
+    <p>Thay đổi được áp dụng ngay. Nếu hai khối cùng vị trí, chúng tự xếp cạnh nhau hoặc xuống dòng.</p>
+    <fieldset>
+      <legend>Giao diện</legend>
+      <label class="field">Tên giao diện<input id="hud-title" maxlength="48" value="Lữ khách Đào Nguyên" autocomplete="off"></label>
+      <div class="fieldPair">
+        <label class="field">Màu nhấn<input type="color" id="hud-color" value="#d8e6af"></label>
+        <label class="field">Cỡ HUD <output id="hud-scale-value" for="hud-scale">100%</output><input type="range" id="hud-scale" min="75" max="125" value="100"></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Sinh lực</legend>
+      <div class="fieldPair">
+        <label class="field">Sinh lực <output id="hud-health-value" for="hud-health">76%</output><input type="range" min="0" max="100" value="76" id="hud-health"></label>
+        <label class="field">Vị trí<select id="hud-health-position"></select></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Nhiệm vụ &amp; hành động</legend>
+      <label class="field">Mục tiêu<input id="hud-objective" maxlength="104" value="Qua cầu gỗ, tìm đến bờ hồ sen" autocomplete="off"></label>
+      <label class="field">Vị trí nhiệm vụ<select id="hud-objective-position"></select></label>
+      <div class="fieldPair">
+        <label class="field">Nhãn [E]<input id="hud-action-primary" maxlength="24" value="Tương tác" autocomplete="off"></label>
+        <label class="field">Nhãn [Q]<input id="hud-action-secondary" maxlength="24" value="Kỹ năng" autocomplete="off"></label>
+      </div>
+      <label class="field">Vị trí hành động<select id="hud-actions-position"></select></label>
+    </fieldset>
+    <div class="actions">
+      <button type="button" class="primary" id="hud-export">Lưu JSON</button>
+      <label class="file">Mở JSON<input type="file" id="hud-import" accept=".json,application/json" aria-label="Mở tệp thiết lập HUD JSON"></label>
+      <button type="button" id="hud-html">Xuất HTML</button>
+      <button type="button" id="hud-reset">Đặt lại</button>
+    </div>
+    <p id="hud-status" role="status" aria-live="polite"></p>
+  </section>
+</main>
+<script type="module" src="./hud.mjs"></script>
+</body>
+</html>

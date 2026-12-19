@@ -1,0 +1,21 @@
+/* Scoped AST World 512 proxy-grid layout; requires no inline style or JS. */
+.world-grid-512{position:absolute;z-index:5;right:22px;top:79px;width:min(460px,calc(100% - 32px));max-height:calc(100% - 150px);overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:.8rem .84rem .7rem;background:#132821f5;border:1px solid #779082;border-radius:8px;box-shadow:0 7px 28px #10201e70;color:#f9f6e9;font:13px/1.38 system-ui,sans-serif;scrollbar-color:#71897d #172f25}
+.world-grid-512[hidden]{display:none!important}
+.world-grid-512 h2{margin:0 4.2rem .38rem 0;font:600 1.36rem/1.15 Georgia,serif}
+.world-grid-512 p{margin:.3rem 0}
+.world-grid-512 .wg-close{position:absolute;right:.55rem;top:.53rem}
+.world-grid-512 .wg-note{font-size:.78rem;color:#d6e3da}
+.world-grid-512 .wg-brushes,.world-grid-512 .wg-actions,.world-grid-512 .wg-pick{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .4rem;margin:.44rem 0}
+.world-grid-512 button,.world-grid-512 .wg-file,.world-grid-512 input[type=number]{border:1px solid #637a69;background:#203e33;color:#f8f5e0;border-radius:4px;padding:.28rem .42rem;font:inherit}
+.world-grid-512 button,.world-grid-512 .wg-file{cursor:pointer}
+.world-grid-512 button[aria-pressed=true]{background:#d7e4ac;color:#14291e;border-color:#dce7b7}
+.world-grid-512 button:focus-visible,.world-grid-512 input:focus-visible,.world-grid-512 .wg-file:focus-within,.world-grid-512 canvas:focus-visible{outline:2px solid #ffdc9d;outline-offset:2px}
+.world-grid-512 .wg-pick input{width:3rem}
+.world-grid-512 .wg-figure{display:flex;align-items:center;justify-content:center;min-width:0}
+.world-grid-512 .wg-canvas{display:block;aspect-ratio:1;width:min(100%,39vh);height:auto;min-width:0;max-width:100%;border:1px solid #93a594;border-radius:3px;cursor:crosshair;touch-action:manipulation;image-rendering:pixelated}
+.world-grid-512 .wg-route{display:inline-block;font-weight:710;color:#e2eeae;margin:.15rem 0}
+.world-grid-512 .wg-route[data-state=blocked],.world-grid-512 .wg-status[data-error=true]{color:#ffc2ac}
+.world-grid-512 .wg-file{position:relative}.world-grid-512 .wg-file input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.world-grid-512 .wg-status{min-height:1.1em;font-size:.78rem;color:#d6e4b6}
+@media(max-width:750px){.world-grid-512{right:8px;top:108px;width:min(420px,calc(100% - 16px));max-height:calc(100% - 212px);padding:.6rem}}
+@media(max-height:610px){.world-grid-512{max-height:calc(100% - 135px)}}

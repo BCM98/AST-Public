@@ -25,3 +25,11 @@ The native results linked in that release apply to its exact installer files,
 not the current source or the later browser-launch changes. Do not claim native
 verification for newly built Windows or macOS installers until those exact
 artifacts have been tested on the target platforms.
+
+### Windows packaging preflight (source checkout)
+
+Run `python -B packaging/ast/check_uninstall.py` before acquiring the Windows
+vendor inputs. It verifies the exact static file and non-recursive directory
+cleanup list, including child-before-parent ordering. The Windows builder runs
+the same check again against the actual staged media. Neither check replaces
+a standard-user install, launch, and uninstall test of the final EXE.

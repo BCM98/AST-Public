@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AST · Xưởng âm thanh</title>
+<link rel="stylesheet" href="./sfx.css">
+<main id="sfx-root">
+<a href="./index.html">← Bàn sản xuất AST</a>
+<header><p class="eyebrow">AST Studio · SFX</p><h1>Xưởng âm thanh</h1>
+<p>Tạo âm thanh ngắn theo công thức. Nghe thử, chỉnh và xuất WAV ngay trên máy.</p></header>
+<section class="panel" aria-label="Cấu hình âm thanh">
+ <div class="grid">
+  <label>Âm mẫu<select id="preset"><option value="chime">Chuông ngọc</option><option value="whoosh">Gió lướt</option><option value="impact">Va chạm đá</option></select></label>
+  <label>Độ dài<input id="duration" type="range" min=".12" max="4" step=".01" value="1.15"><output id="durationValue" for="duration"></output></label>
+  <label>Cao độ<input id="pitch" type="range" min="-12" max="12" step="1" value="0"><output id="pitchValue" for="pitch"></output></label>
+  <label>Mức âm<input id="gain" type="range" min="0" max="1" step=".01" value=".64"><output id="gainValue" for="gain"></output></label>
+  <label>Seed<input id="seed" type="number" min="0" max="4294967295" step="1" value="1729"></label>
+ </div>
+</section>
+<section class="panel" aria-label="Dạng sóng và tệp âm thanh">
+ <canvas id="wave" role="img" aria-label="Dạng sóng âm thanh"></canvas>
+ <p id="metrics"></p>
+ <div class="actions"><button id="play" type="button">Nghe thử</button><button id="stop" type="button" disabled>Dừng</button><button id="download" type="button">Tải WAV</button><button id="sendUnity" type="button">Gửi sang Unity</button><button id="saveRecipe" type="button">Lưu công thức</button><label class="fileHolder"><span class="fileButton">Mở công thức</span><input id="loadRecipe" type="file" accept=".json,application/json" aria-label="Mở công thức SFX"></label><button id="reset" type="button">Về mẫu gốc</button></div>
+ <p id="status" role="status" aria-live="polite">Đang nạp công cụ…</p>
+</section>
+</main>
+<script type="module" src="./sfx.mjs"></script>
+</html>

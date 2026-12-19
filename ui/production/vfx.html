@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AST • Xưởng VFX</title>
+<link rel="stylesheet" href="./vfx.css">
+</head>
+<body>
+<main class="app">
+<header><a href="./index.html">← Công cụ sản xuất AST</a><p class="eyebrow">AST Production · VFX</p><h1>Xưởng hiệu ứng hạt</h1><p class="intro">Chỉnh màu, mật độ và chuyển động ngay trên cảnh 3D. Cùng thông số, seed và thời điểm sẽ cho cùng bố cục hạt. Preset JSON dùng để mở lại trong AST; không phải tệp hiệu ứng của engine game.</p></header>
+<div class="workspace">
+<section class="card" aria-label="Xem trước hiệu ứng">
+<div class="viewport" id="vfx-viewport"><canvas id="vfx-canvas" aria-label="Cảnh xem trước hiệu ứng 3D"></canvas><div class="badge" id="vfx-badge">Đang tải Three.js</div><div class="viewport-note">Kéo cảnh để xoay góc nhìn</div></div>
+<div class="transport">
+<div class="buttons"><button type="button" id="vfx-play" class="primary" aria-pressed="false">Phát</button><button type="button" id="vfx-reset">Về đầu</button><output id="vfx-count" class="mini-note">0 hạt</output></div>
+<div class="tick"><label for="vfx-time" class="mini-note">Thời điểm</label><input type="range" min="0" max="6" step=".02" value="2.6" id="vfx-time"><output id="vfx-time-value" for="vfx-time">2,60 s</output></div>
+</div>
+</section>
+<section class="card controls"><h2>Thông số hiệu ứng</h2>
+<div class="fields">
+<div class="field full"><label for="vfx-sample">Mẫu <select id="vfx-sample"><option value="spirit">Linh khí</option><option value="fire">Tàn lửa</option><option value="blossom">Hoa rơi</option></select></label></div>
+<div class="field"><label for="vfx-color">Màu chính <input type="color" id="vfx-color"></label></div>
+<div class="field"><label for="vfx-accent">Ánh lõi <input type="color" id="vfx-accent"></label></div>
+<div class="field"><label for="vfx-rate">Tần suất <output id="vfx-rate-value" for="vfx-rate"></output></label><input type="range" min="5" max="180" step="1" id="vfx-rate"></div>
+<div class="field"><label for="vfx-life">Tuổi thọ <output id="vfx-life-value" for="vfx-life"></output></label><input type="range" min=".25" max="4" step=".05" id="vfx-life"></div>
+<div class="field"><label for="vfx-speed">Tốc độ <output id="vfx-speed-value" for="vfx-speed"></output></label><input type="range" min=".15" max="3.5" step=".05" id="vfx-speed"></div>
+<div class="field"><label for="vfx-spread">Độ tỏa <output id="vfx-spread-value" for="vfx-spread"></output></label><input type="range" min=".1" max="2" step=".05" id="vfx-spread"></div>
+<div class="field"><label for="vfx-gravity">Trọng lực <output id="vfx-gravity-value" for="vfx-gravity"></output></label><input type="range" min="-1.8" max="1.8" step=".05" id="vfx-gravity"></div>
+<div class="field"><label for="vfx-size">Kích thước <output id="vfx-size-value" for="vfx-size"></output></label><input type="range" min="1" max="14" step=".1" id="vfx-size"></div>
+<div class="field full"><label for="vfx-seed">Seed <input type="number" min="0" max="4294967295" step="1" id="vfx-seed"></label></div>
+</div>
+<div class="buttons"><button type="button" id="vfx-save">Tải JSON</button><button type="button" id="vfx-load">Mở JSON</button><input type="file" id="vfx-file" accept=".json,application/json" hidden></div>
+<p id="vfx-status" role="status" class="status" aria-live="polite"></p><p class="offline">Chạy ngoại tuyến, không cần tải plugin.</p>
+</section>
+</div>
+</main><script type="module" src="./vfx.mjs"></script>
+</body></html>
